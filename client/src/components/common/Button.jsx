@@ -16,13 +16,13 @@ const Button = ({
   const baseStyles = 'inline-flex items-center justify-center font-medium rounded-lg transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed select-none active:scale-[0.99]';
 
   const variants = {
-    primary: 'bg-electric-600 hover:bg-electric-700 text-white shadow-sm hover:shadow-glow-sm focus:ring-electric-500 dark:focus:ring-offset-navy-950',
-    navy: 'bg-navy-900 hover:bg-navy-850 text-white border border-navy-750 dark:bg-navy-800 dark:hover:bg-navy-750 focus:ring-navy-700 shadow-sm',
-    secondary: 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200/80 dark:bg-navy-850 dark:hover:bg-navy-800 dark:text-slate-200 dark:border-navy-750 focus:ring-slate-400',
-    outline: 'border border-slate-300 dark:border-navy-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-navy-850 focus:ring-electric-500',
-    danger: 'bg-rose-600 hover:bg-rose-700 text-white shadow-sm focus:ring-rose-500',
-    ghost: 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-850 hover:text-slate-900 dark:hover:text-slate-100 focus:ring-slate-400',
-    success: 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm focus:ring-emerald-500'
+    primary: 'bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-sm hover:shadow transition-all focus:ring-[#2563EB] dark:focus:ring-offset-navy-950',
+    navy: 'bg-[#14213D] hover:bg-[#19294B] text-white border border-[#1E3054] focus:ring-[#14213D] shadow-sm',
+    secondary: 'bg-[#F8FAFC] hover:bg-[#E2E8F0]/70 text-[#0F172A] border border-[#E2E8F0] dark:bg-navy-850 dark:hover:bg-navy-800 dark:text-slate-200 dark:border-navy-750 focus:ring-slate-400',
+    outline: 'border border-[#E2E8F0] bg-white dark:bg-transparent dark:border-navy-700 text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-navy-850 focus:ring-[#2563EB]',
+    danger: 'bg-[#DC2626] hover:bg-[#B91C1C] text-white shadow-sm focus:ring-[#DC2626]',
+    ghost: 'text-[#64748B] dark:text-slate-400 hover:bg-[#F8FAFC] dark:hover:bg-navy-850 hover:text-[#0F172A] dark:hover:text-slate-100 focus:ring-slate-400',
+    success: 'bg-[#16A34A] hover:bg-[#15803D] text-white shadow-sm focus:ring-[#16A34A]'
   };
 
   const sizes = {

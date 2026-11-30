@@ -12,7 +12,8 @@
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 dark:bg-navy-950 dark:text-slate-100 antialiased selection:bg-electric-500/20 selection:text-electric-700 dark:selection:text-electric-300;
+    @apply bg-[#F8FAFC] text-[#0F172A] dark:bg-navy-950 dark:text-slate-100 font-sans antialiased selection:bg-[#2563EB]/15 selection:text-[#2563EB] dark:selection:text-sky-300;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }

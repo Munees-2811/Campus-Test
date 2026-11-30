@@ -126,7 +126,7 @@ const StudentDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-navy-950 flex transition-colors">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-navy-950 flex transition-colors">
       {/* 13-Section Student Sidebar */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -136,15 +136,15 @@ const StudentDashboard = () => {
       />
 
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <Header onMenuClick={() => setSidebarOpen(true)} title="Student Examination Portal" />
+        <Header onOpenSidebar={() => setSidebarOpen(true)} title="Student Examination Portal" />
 
         {/* Subheader */}
-        <div className="px-6 py-4 border-b border-slate-200/80 dark:border-navy-800 bg-white/70 dark:bg-navy-900/60 backdrop-blur-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[#E2E8F0] dark:border-navy-800 bg-white dark:bg-navy-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-[#0F172A] dark:text-white flex items-center gap-2">
               <span>{getSectionTitle()}</span>
             </h1>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
               CampusTest Evaluation Environment • Exclusively Assigned to {user?.name || 'You'}
             </p>
           </div>

@@ -15,15 +15,15 @@ const StatCard = ({
   const colorKey = variant || accentColor || 'primary';
 
   const themes = {
-    primary:  'bg-electric-50 text-electric-600 dark:bg-electric-950/70 dark:text-electric-400 border-electric-100 dark:border-electric-900',
-    electric: 'bg-electric-50 text-electric-600 dark:bg-electric-950/70 dark:text-electric-400 border-electric-100 dark:border-electric-900',
-    emerald:  'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/70 dark:text-emerald-400 border-emerald-100 dark:border-emerald-900',
-    amber:    'bg-amber-50 text-amber-600 dark:bg-amber-950/70 dark:text-amber-400 border-amber-100 dark:border-amber-900',
-    rose:     'bg-rose-50 text-rose-600 dark:bg-rose-950/70 dark:text-rose-400 border-rose-100 dark:border-rose-900',
+    primary:  'bg-[#EFF6FF] text-[#2563EB] dark:bg-electric-950/70 dark:text-electric-400 border-[#BFDBFE] dark:border-electric-900',
+    electric: 'bg-[#EFF6FF] text-[#2563EB] dark:bg-electric-950/70 dark:text-electric-400 border-[#BFDBFE] dark:border-electric-900',
+    emerald:  'bg-[#DCFCE7] text-[#16A34A] dark:bg-emerald-950/70 dark:text-emerald-400 border-[#BBF7D0] dark:border-emerald-900',
+    amber:    'bg-[#FEF3C7] text-[#D97706] dark:bg-amber-950/70 dark:text-amber-400 border-[#FDE68A] dark:border-amber-900',
+    rose:     'bg-[#FEE2E2] text-[#DC2626] dark:bg-rose-950/70 dark:text-rose-400 border-[#FECACA] dark:border-rose-900',
     indigo:   'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-400 border-indigo-100 dark:border-indigo-900',
     violet:   'bg-violet-50 text-violet-600 dark:bg-violet-950/70 dark:text-violet-400 border-violet-100 dark:border-violet-900',
-    cyan:     'bg-cyan-50 text-cyan-600 dark:bg-cyan-950/70 dark:text-cyan-400 border-cyan-100 dark:border-cyan-900',
-    navy:     'bg-navy-100 text-navy-800 dark:bg-navy-800 dark:text-electric-300 border-navy-200 dark:border-navy-700',
+    cyan:     'bg-[#E0F2FE] text-[#0EA5E9] dark:bg-cyan-950/70 dark:text-cyan-400 border-[#BAE6FD] dark:border-cyan-900',
+    navy:     'bg-[#E2E8F0]/60 text-[#14213D] dark:bg-navy-800 dark:text-electric-300 border-[#E2E8F0] dark:border-navy-700',
   };
 
   const desc = description || subtitle;

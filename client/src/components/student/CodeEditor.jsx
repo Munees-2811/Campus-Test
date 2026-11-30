@@ -52,7 +52,7 @@ export const CodeEditor = ({
 
   const normalizedLang = String(language).toLowerCase();
   const monacoLanguage = MONACO_LANGUAGE_MAP[normalizedLang] || 'javascript';
-  const editorTheme = theme === 'dark' ? 'vs-dark' : 'light';
+  const editorTheme = 'vs-dark';
 
   const handleEditorDidMount = (editor, monaco) => {
     editorRef.current = editor;

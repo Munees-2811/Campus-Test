@@ -71,28 +71,28 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-slate-50 dark:bg-navy-950 transition-colors">
+    <div className="min-h-screen flex flex-col justify-between bg-[#F8FAFC] dark:bg-navy-950 transition-colors">
 
       {/* ── Top Navbar ── */}
-      <header className="h-16 px-6 sm:px-12 flex items-center justify-between border-b border-slate-200/80 dark:border-navy-800 bg-white dark:bg-navy-900 shadow-xs">
+      <header className="h-16 px-6 sm:px-12 flex items-center justify-between border-b border-[#E2E8F0] dark:border-navy-800 bg-white dark:bg-navy-900 shadow-xs">
         <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-navy-900 dark:bg-electric-600 flex items-center justify-center text-white shadow-xs">
+          <div className="w-8 h-8 rounded-lg bg-[#14213D] dark:bg-[#2563EB] flex items-center justify-center text-white shadow-xs">
             <GraduationCap className="w-4 h-4" />
           </div>
-          <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-            Campus<span className="text-electric-600 dark:text-electric-400">Test</span>
+          <span className="text-base font-bold tracking-tight text-[#0F172A] dark:text-white">
+            Campus<span className="text-[#2563EB] dark:text-[#0EA5E9]">Test</span>
           </span>
         </div>
 
         <button
           onClick={toggleTheme}
           title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
-          className="p-2 rounded-lg text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-navy-800 transition-colors"
+          className="p-2 rounded-lg text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-navy-800 transition-colors"
         >
           {theme === 'dark' ? (
-            <Sun className="w-4 h-4 text-amber-400" />
+            <Sun className="w-4 h-4 text-[#D97706]" />
           ) : (
-            <Moon className="w-4 h-4 text-navy-800" />
+            <Moon className="w-4 h-4 text-[#14213D]" />
           )}
         </button>
       </header>
@@ -103,20 +103,20 @@ const Login = () => {
 
           {/* Heading */}
           <div className="text-center space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-electric-50 dark:bg-electric-950/70 border border-electric-200/80 dark:border-electric-900 text-electric-700 dark:text-electric-300 text-xs font-semibold">
-              <ShieldCheck className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EFF6FF] dark:bg-electric-950/70 border border-[#BFDBFE] dark:border-electric-900 text-[#2563EB] dark:text-electric-300 text-xs font-semibold">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#0EA5E9]" />
               <span>Campus Assessment & Testing</span>
             </div>
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white mt-2">
+            <h2 className="text-2xl font-bold tracking-tight text-[#0F172A] dark:text-white mt-2">
               Sign in to your account
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
               Access your college evaluations, records, and examination dashboard
             </p>
           </div>
 
           {/* Card */}
-          <Card className="shadow-lg border-slate-200 dark:border-navy-800">
+          <Card className="shadow-lg border-[#E2E8F0] dark:border-navy-800">
             <CardBody className="p-7 space-y-5">
 
               {/* Session expired alert */}

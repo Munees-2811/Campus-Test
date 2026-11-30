@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import ChangePasswordModal from '../common/ChangePasswordModal';
+import sidebarExamBg from '../../assets/sidebar-exam-bg.jpg';
 import {
   GraduationCap,
   LayoutDashboard,
@@ -133,22 +134,34 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
 
       {/* Sidebar Container */}
       <aside
-        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-white dark:bg-navy-900 border-r border-slate-200/90 dark:border-navy-800 flex flex-col justify-between transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+        style={{
+          backgroundImage: `url(${sidebarExamBg})`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+          backgroundRepeat: 'no-repeat',
+        }}
+        className={`fixed top-0 bottom-0 left-0 z-50 w-64 bg-[#14213D] text-white border-r border-[#1E3054] flex flex-col justify-between overflow-hidden transition-transform duration-200 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
+        {/* Balanced Dark Navy Overlay for crisp text readability while keeping exam photo clearly visible */}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-b from-[#14213D]/75 via-[#14213D]/55 to-[#14213D]/80 pointer-events-none"
+        />
+
         {/* Brand & Top Bar */}
-        <div className="flex-1 flex flex-col min-h-0">
-          <div className="h-16 flex items-center justify-between px-5 border-b border-slate-100 dark:border-navy-800 flex-shrink-0">
+        <div className="relative z-10 flex-1 flex flex-col min-h-0">
+          <div className="h-16 flex items-center justify-between px-5 border-b border-white/15 bg-[#14213D]/40 flex-shrink-0">
             <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-navy-900 dark:bg-electric-600 flex items-center justify-center text-electric-400 dark:text-white shadow-sm shadow-electric-500/20">
+              <div className="w-9 h-9 rounded-xl bg-[#2563EB] flex items-center justify-center text-white shadow-sm">
                 <GraduationCap className="w-5 h-5" />
               </div>
               <div className="flex flex-col">
-                <span className="text-base font-bold tracking-tight text-slate-900 dark:text-white leading-none">
-                  Campus<span className="text-electric-600 dark:text-electric-400">Test</span>
+                <span className="text-base font-bold tracking-tight text-white leading-none drop-shadow-xs">
+                  Campus<span className="text-[#0EA5E9]">Test</span>
                 </span>
-                <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 dark:text-slate-500 mt-1">
+                <span className="text-[10px] uppercase font-semibold tracking-wider text-slate-200 mt-1">
                   {isAdmin ? 'Admin Console' : 'Student Portal'}
                 </span>
               </div>
@@ -156,7 +169,7 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
 
             <button
               onClick={onClose}
-              className="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-navy-800"
+              className="lg:hidden p-1.5 rounded-lg text-slate-200 hover:text-white hover:bg-[#14213D]/70"
             >
               <X className="w-5 h-5" />
             </button>
@@ -166,7 +179,7 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
           <nav className="p-3 space-y-4 overflow-y-auto flex-1 custom-scrollbar">
             {sections.map((sec, sIdx) => (
               <div key={sIdx} className="space-y-1">
-                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <div className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-200/90 drop-shadow-xs">
                   {sec.group}
                 </div>
                 {sec.items.map((item) => {
@@ -183,28 +196,32 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
                         if (setActiveTab) setActiveTab(item.id);
                         if (onClose) onClose();
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
+                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors group ${
                         isActive
-                          ? 'bg-electric-50 text-electric-700 dark:bg-electric-950/60 dark:text-electric-300 font-semibold shadow-xs'
-                          : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-navy-850 hover:text-slate-900 dark:hover:text-slate-200'
+                          ? 'bg-[#2563EB]/95 text-white font-semibold shadow-sm'
+                          : 'text-white/95 hover:bg-[#14213D]/75 hover:text-white'
                       }`}
                     >
                       <div className="flex items-center gap-2.5 truncate">
                         <Icon
                           className={`w-4 h-4 flex-shrink-0 transition-colors ${
                             isActive
-                              ? 'text-electric-600 dark:text-electric-400'
-                              : 'text-slate-400 group-hover:text-slate-600 dark:group-hover:text-slate-300'
+                              ? 'text-white'
+                              : 'text-slate-100 group-hover:text-white'
                           }`}
                         />
-                        <span className="truncate">{item.label}</span>
+                        <span className="truncate drop-shadow-xs">{item.label}</span>
                       </div>
                       {item.badge ? (
-                        <span className="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-electric-100 text-electric-700 dark:bg-electric-950/70 dark:text-electric-300">
+                        <span className={`px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : 'bg-[#0EA5E9]/25 text-[#38BDF8]'
+                        }`}>
                           {item.badge}
                         </span>
                       ) : isActive ? (
-                        <span className="w-1.5 h-1.5 rounded-full bg-electric-600 dark:bg-electric-400" />
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#0EA5E9]" />
                       ) : null}
                     </button>
                   );
@@ -215,46 +232,46 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
         </div>
 
         {/* Bottom Section */}
-        <div className="p-3 space-y-2 border-t border-slate-100 dark:border-navy-800 flex-shrink-0">
+        <div className="relative z-10 p-3 space-y-2 border-t border-white/15 bg-[#14213D]/55 flex-shrink-0">
           {/* Security: Change Password Trigger */}
           <button
             onClick={() => setIsChangePasswordOpen(true)}
-            className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-850 rounded-lg transition-colors font-medium"
+            className="w-full flex items-center justify-between px-3 py-1.5 text-xs text-white/95 hover:bg-[#14213D]/75 hover:text-white rounded-lg transition-colors font-medium"
           >
             <span className="flex items-center gap-2">
-              <KeyRound className="w-3.5 h-3.5 text-slate-400" />
+              <KeyRound className="w-3.5 h-3.5 text-slate-200" />
               <span>Change Password</span>
             </span>
-            <span className="text-[10px] text-slate-400 uppercase font-semibold">Security</span>
+            <span className="text-[10px] text-[#38BDF8] uppercase font-semibold">Security</span>
           </button>
 
           {/* Theme switch & status */}
           <div className="flex items-center justify-between px-3 py-1">
-            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Theme</span>
+            <span className="text-xs font-medium text-slate-200">Theme</span>
             <button
               onClick={toggleTheme}
               title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} mode`}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-navy-750 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-navy-800 transition-colors"
+              className="p-1.5 rounded-lg border border-white/20 text-white hover:bg-[#14213D]/80 transition-colors"
             >
               {theme === 'dark' ? (
                 <Sun className="w-3.5 h-3.5 text-amber-400" />
               ) : (
-                <Moon className="w-3.5 h-3.5 text-navy-800" />
+                <Moon className="w-3.5 h-3.5 text-white" />
               )}
             </button>
           </div>
 
           {/* User profile capsule */}
-          <div className="p-2 rounded-xl bg-slate-50 dark:bg-navy-850 border border-slate-100 dark:border-navy-750 flex items-center justify-between">
+          <div className="p-2 rounded-xl bg-[#14213D]/80 border border-white/15 flex items-center justify-between">
             <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-navy-900 dark:bg-electric-600 text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
                 {user?.name ? user.name.charAt(0).toUpperCase() : 'S'}
               </div>
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">
+                <span className="text-xs font-semibold text-white truncate">
                   {user?.name || 'Student'}
                 </span>
-                <span className="text-[10px] text-slate-400 dark:text-slate-500 truncate">
+                <span className="text-[10px] text-slate-300 truncate">
                   {user?.email || 'student@campus.edu'}
                 </span>
               </div>
@@ -263,7 +280,7 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
             <button
               onClick={handleLogout}
               title="Sign Out"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors flex-shrink-0"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-[#DC2626] transition-colors flex-shrink-0"
             >
               <LogOut className="w-4 h-4" />
             </button>
