@@ -40,3 +40,18 @@
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(148, 163, 184, 0.5);
 }
+
+/* Subtle education, coding & examination-themed main content background */
+.ct-bg-pattern {
+  background-color: #F4F8FF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none'%3E%3Cpath d='M26 20 L18 28 L26 36 M46 20 L54 28 L46 36 M39 18 L33 38' stroke='%232563EB' stroke-opacity='0.075' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M120 22 L138 30 L120 38 L102 30 Z M109 34 V42 C109 45 131 45 131 42 V34 M138 30 V41' stroke='%230EA5E9' stroke-opacity='0.08' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='22' y='100' width='22' height='28' rx='3' stroke='%230EA5E9' stroke-opacity='0.075' stroke-width='1.4'/%3E%3Cpath d='M27 109 H39 M27 115 H36 M27 121 L30 124 L37 118' stroke='%232563EB' stroke-opacity='0.075' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M114 102 C110 102 110 106 110 110 C110 112 108 114 106 114 C108 114 110 116 110 118 C110 122 110 126 114 126 M128 102 C132 102 132 106 132 110 C132 112 134 114 136 114 C134 114 132 116 132 118 C132 122 132 126 128 126' stroke='%232563EB' stroke-opacity='0.075' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M66 80 H76 M84 80 H94 M80 66 V76 M80 84 V94' stroke='%2393C5FD' stroke-opacity='0.18' stroke-width='1' stroke-linecap='round'/%3E%3Ccircle cx='80' cy='80' r='2' fill='%232563EB' fill-opacity='0.07'/%3E%3Ccircle cx='80' cy='10' r='1.5' fill='%230EA5E9' fill-opacity='0.07'/%3E%3Ccircle cx='10' cy='80' r='1.5' fill='%230EA5E9' fill-opacity='0.07'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  background-repeat: repeat;
+}
+
+.dark .ct-bg-pattern {
+  background-color: #0B1222;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none'%3E%3Cpath d='M26 20 L18 28 L26 36 M46 20 L54 28 L46 36 M39 18 L33 38' stroke='%2360A5FA' stroke-opacity='0.05' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M120 22 L138 30 L120 38 L102 30 Z M109 34 V42 C109 45 131 45 131 42 V34 M138 30 V41' stroke='%2338BDF8' stroke-opacity='0.05' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='22' y='100' width='22' height='28' rx='3' stroke='%2338BDF8' stroke-opacity='0.05' stroke-width='1.4'/%3E%3Cpath d='M27 109 H39 M27 115 H36 M27 121 L30 124 L37 118' stroke='%2360A5FA' stroke-opacity='0.05' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M114 102 C110 102 110 106 110 110 C110 112 108 114 106 114 C108 114 110 116 110 118 C110 122 110 126 114 126 M128 102 C132 102 132 106 132 110 C132 112 134 114 136 114 C134 114 132 116 132 118 C132 122 132 126 128 126' stroke='%2360A5FA' stroke-opacity='0.05' stroke-width='1.4' stroke-linecap='round'/%3E%3Cpath d='M66 80 H76 M84 80 H94 M80 66 V76 M80 84 V94' stroke='%2338BDF8' stroke-opacity='0.08' stroke-width='1' stroke-linecap='round'/%3E%3Ccircle cx='80' cy='80' r='2' fill='%2360A5FA' fill-opacity='0.05'/%3E%3Ccircle cx='80' cy='10' r='1.5' fill='%2338BDF8' fill-opacity='0.05'/%3E%3Ccircle cx='10' cy='80' r='1.5' fill='%2338BDF8' fill-opacity='0.05'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 160px 160px;
+  background-repeat: repeat;
+}

@@ -331,7 +331,7 @@ const AdminDashboard = () => {
         </div>
 
         {/* Content Body */}
-        <main className="flex-1 p-6 space-y-6">
+        <main className="flex-1 p-6 space-y-6 ct-bg-pattern">
           {error && (
             <div className="p-3.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs rounded-xl flex items-center gap-2.5">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />

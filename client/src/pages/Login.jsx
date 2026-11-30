@@ -71,7 +71,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-between bg-[#F8FAFC] dark:bg-navy-950 transition-colors">
+    <div className="min-h-screen flex flex-col justify-between ct-bg-pattern transition-colors">
 
       {/* ── Top Navbar ── */}
       <header className="h-16 px-6 sm:px-12 flex items-center justify-between border-b border-[#E2E8F0] dark:border-navy-800 bg-white dark:bg-navy-900 shadow-xs">
