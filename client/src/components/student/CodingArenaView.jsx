@@ -240,28 +240,11 @@ export const CodingArenaView = ({
       if (res.success && res.result) {
         setCodeExecutionResults((prev) => ({ ...prev, [currentQIndex]: res.result }));
         setDrawerTab('results');
-
-        const serialized = JSON.stringify({
-          sourceCode: currentCode,
-          language: currentLangId,
-          passedCount: res.result.passedCount,
-          totalCount: res.result.totalCount,
-          score: res.result.score,
-          maxScore: res.result.maxScore,
-          executionTime: res.result.executionTime,
-          memoryUsed: res.result.memoryUsed,
-          status: res.result.status,
-          testResults: res.result.testResults
-        });
-
-        triggerAutoSave({
-          questionIndex: currentQIndex,
-          selectedOption: null,
-          submittedCode: serialized
-        });
+      } else {
+        setRunError(res.message || 'Evaluation submission failed.');
       }
     } catch (err) {
-      setRunError(err.message || 'Evaluation submission failed.');
+      setRunError(err?.response?.data?.message || err.message || 'Evaluation submission failed.');
     } finally {
       setIsSubmittingCode(false);
     }
@@ -799,9 +782,22 @@ export const CodingArenaView = ({
                               <div className="text-[11px] space-y-0.5 text-slate-300">
                                 <div><span className="text-slate-400">Output:</span> {tr.actualOutput || '(none)'}</div>
                                 <div><span className="text-slate-400">Expected:</span> {tr.expectedOutput}</div>
+                                {tr.compileOutput && (
+                                  <pre className="mt-1 p-1.5 rounded bg-rose-950/60 border border-rose-900/60 text-rose-300 whitespace-pre-wrap break-words">{tr.compileOutput}</pre>
+                                )}
+                                {tr.stderr && (
+                                  <pre className="mt-1 p-1.5 rounded bg-rose-950/60 border border-rose-900/60 text-rose-300 whitespace-pre-wrap break-words">{tr.stderr}</pre>
+                                )}
                               </div>
                             ) : (
-                              <div className="text-[11px] text-slate-400 italic">Hidden verification test case</div>
+                              <div className="text-[11px] text-slate-400 italic">
+                                Hidden verification test case
+                                {!tr.passed && (tr.errorMessage || tr.stderr || tr.compileOutput) && (
+                                  <pre className="mt-1 not-italic p-1.5 rounded bg-rose-950/60 border border-rose-900/60 text-rose-300 whitespace-pre-wrap break-words">
+                                    {tr.compileOutput || tr.stderr || tr.errorMessage}
+                                  </pre>
+                                )}
+                              </div>
                             )}
                           </div>
                         ))}
@@ -843,14 +839,54 @@ export const CodingArenaView = ({
                   <div className="flex-1 overflow-y-auto space-y-2 font-mono text-xs">
                     <div className="flex items-center justify-between p-3 rounded bg-[#161b22] border border-[#30363d]">
                       <div>
-                        <div className="font-bold text-white text-sm">{activeResult.status}</div>
-                        <div className="text-[11px] text-slate-400">Marks Awarded: {activeResult.score} / {activeResult.maxScore} marks</div>
+                        <div className={`font-bold text-sm ${activeResult.passed ? 'text-[#00ea64]' : 'text-rose-400'}`}>
+                          {activeResult.status}
+                        </div>
+                        <div className="text-[11px] text-slate-400">
+                          Test Cases: {activeResult.passedCount} / {activeResult.totalCount} Passed • Marks Awarded: {activeResult.score ?? 0} / {activeResult.maxScore ?? currentQ.marks ?? 1}
+                        </div>
                       </div>
                       <div className="text-right text-[11px] text-slate-400">
                         <div>Peak Time: {activeResult.executionTime}s</div>
                         <div>Peak Memory: {activeResult.memoryUsed} KB</div>
                       </div>
                     </div>
+
+                    {!activeResult.passed && activeResult.errorMessage && (
+                      <div className="p-2.5 rounded bg-rose-950/50 border border-rose-900/70 text-rose-200 space-y-1">
+                        <div className="text-[10px] font-bold uppercase text-rose-400">Execution Error Details</div>
+                        <pre className="text-[11px] whitespace-pre-wrap break-words">{activeResult.errorMessage}</pre>
+                      </div>
+                    )}
+
+                    {Array.isArray(activeResult.testResults) && activeResult.testResults.length > 0 && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {activeResult.testResults.map((tr, idx) => (
+                          <div
+                            key={idx}
+                            className={`p-2 rounded border text-[11px] space-y-1 ${
+                              tr.passed
+                                ? 'bg-[#161b22] border-[#00ea64]/40 text-slate-200'
+                                : 'bg-[#161b22] border-rose-900/60 text-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold">
+                                Case {tr.testCaseIndex || idx + 1} {tr.isHidden ? '(Hidden)' : '(Sample)'}
+                              </span>
+                              <span className={tr.passed ? 'text-[#00ea64] font-bold' : 'text-rose-400 font-bold'}>
+                                {tr.status}
+                              </span>
+                            </div>
+                            {!tr.passed && (tr.compileOutput || tr.stderr) && (
+                              <pre className="p-1.5 rounded bg-rose-950/60 text-rose-300 whitespace-pre-wrap break-words text-[10px]">
+                                {tr.compileOutput || tr.stderr}
+                              </pre>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

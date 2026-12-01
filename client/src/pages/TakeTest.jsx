@@ -35,7 +35,9 @@ import {
   Bookmark,
   RotateCcw,
   Sparkles,
-  CheckSquare
+  CheckSquare,
+  ShieldAlert,
+  Maximize
 } from 'lucide-react';
 
 const TakeTest = () => {
@@ -65,8 +67,12 @@ const TakeTest = () => {
   // Result state after submission
   const [submissionResult, setSubmissionResult] = useState(null);
 
-  // Track attempt id
+  // Track attempt id & exam monitoring state
   const attemptIdRef = useRef(null);
+  const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [monitoringAlert, setMonitoringAlert] = useState('');
 
   useEffect(() => {
     const fetchTest = async () => {
@@ -78,17 +84,26 @@ const TakeTest = () => {
           setSubmissionResult(data.previousResult);
         } else {
           setTest(data.test);
-          setTimeLeft((data.test.durationMinutes || 30) * 60);
+          let serverRemaining = data.attempt?.remainingSeconds;
 
           // Start or resume attempt in Supabase
           try {
             const attemptRes = await testService.startAttempt(id);
             if (attemptRes.attempt) {
               attemptIdRef.current = attemptRes.attempt.id;
+              if (typeof attemptRes.attempt.remainingSeconds === 'number') {
+                serverRemaining = attemptRes.attempt.remainingSeconds;
+              }
             }
           } catch (attErr) {
             console.warn('[TakeTest] Attempt initialize notice:', attErr.message);
           }
+
+          setTimeLeft(
+            typeof serverRemaining === 'number'
+              ? serverRemaining
+              : (data.test.durationMinutes || 30) * 60
+          );
 
           // Prepopulate starter code or restored answers if attempt was resumed
           const initialCode = {};
@@ -183,6 +198,68 @@ const TakeTest = () => {
 
     return () => clearInterval(timer);
   }, [test, submissionResult, timeLeft]);
+
+  // Exam monitoring: track tab switches & fullscreen exits
+  useEffect(() => {
+    if (!test || submissionResult) return;
+
+    let wasFullscreen = !!document.fullscreenElement;
+    setIsFullscreen(wasFullscreen);
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        setTabSwitchCount((c) => c + 1);
+        setMonitoringAlert('Tab switch detected and logged for exam integrity monitoring.');
+        testService
+          .recordMonitoringEvent(id, {
+            eventType: 'tab_switch',
+            attemptId: attemptIdRef.current
+          })
+          .catch(() => { });
+      }
+    };
+
+    const handleFullscreenChange = () => {
+      const nowFs = !!document.fullscreenElement;
+      setIsFullscreen(nowFs);
+      if (wasFullscreen && !nowFs) {
+        setFullscreenExitCount((c) => c + 1);
+        setMonitoringAlert('Fullscreen exit detected and logged. Please return to fullscreen mode.');
+        testService
+          .recordMonitoringEvent(id, {
+            eventType: 'fullscreen_exit',
+            attemptId: attemptIdRef.current
+          })
+          .catch(() => { });
+      } else if (!wasFullscreen && nowFs) {
+        testService
+          .recordMonitoringEvent(id, {
+            eventType: 'fullscreen_enter',
+            attemptId: attemptIdRef.current
+          })
+          .catch(() => { });
+      }
+      wasFullscreen = nowFs;
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, [id, test, submissionResult]);
+
+  const handleEnterFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch {
+      // Ignore browser gesture restrictions
+    }
+  };
 
   // Auto-save helper to synchronize answer with Supabase
   const triggerAutoSave = async (payload) => {
@@ -351,7 +428,7 @@ const TakeTest = () => {
           if (execRes) {
             subAnswer = JSON.stringify({
               sourceCode: rawCode,
-              language: selectedLanguages[idx] || q.language || 'javascript',
+              language: selectedLanguages[idx] || q.language || 'cpp',
               passedCount: execRes.passedCount,
               totalCount: execRes.totalCount,
               score: execRes.score,
@@ -483,13 +560,12 @@ const TakeTest = () => {
           <Card className="text-center shadow-lg border-slate-200 dark:border-navy-800">
             <CardBody className="p-8 space-y-6">
               <div
-                className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center border shadow-xs ${
-                  resultsReleased
-                    ? submissionResult.passed
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
-                      : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
-                    : 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800'
-                }`}
+                className={`w-14 h-14 mx-auto rounded-2xl flex items-center justify-center border shadow-xs ${resultsReleased
+                  ? submissionResult.passed
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
+                    : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                  : 'bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 border-amber-200 dark:border-amber-800'
+                  }`}
               >
                 <Award className="w-7 h-7" />
               </div>
@@ -689,13 +765,35 @@ const TakeTest = () => {
             </div>
 
             <div className="flex items-center space-x-3 flex-shrink-0">
+              {/* Proctoring / Monitoring Indicator */}
+              {!isFullscreen && (
+                <button
+                  type="button"
+                  onClick={handleEnterFullscreen}
+                  title="Enter Fullscreen Exam Mode"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-navy-700 text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-navy-800 transition-colors"
+                >
+                  <Maximize className="w-3.5 h-3.5 text-[#2563EB]" />
+                  <span>Fullscreen</span>
+                </button>
+              )}
+
+              {(tabSwitchCount > 0 || fullscreenExitCount > 0) && (
+                <div
+                  title={`Tab Switches: ${tabSwitchCount} | Fullscreen Exits: ${fullscreenExitCount}`}
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 text-[#D97706] border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800"
+                >
+                  <ShieldAlert className="w-3.5 h-3.5" />
+                  <span>{tabSwitchCount + fullscreenExitCount} Alerts</span>
+                </div>
+              )}
+
               {/* Countdown Timer */}
               <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-bold border ${
-                  timeLeft <= 300
-                    ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 animate-pulse'
-                    : 'bg-slate-100 text-slate-700 dark:bg-navy-800 dark:text-slate-200 border-slate-200 dark:border-navy-700'
-                }`}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-bold border ${timeLeft <= 300
+                  ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 animate-pulse'
+                  : 'bg-slate-100 text-slate-700 dark:bg-navy-800 dark:text-slate-200 border-slate-200 dark:border-navy-700'
+                  }`}
               >
                 <Clock className="w-3.5 h-3.5" />
                 <span>{formatTime(timeLeft)}</span>
@@ -727,6 +825,24 @@ const TakeTest = () => {
             />
           </div>
         </header>
+
+        {monitoringAlert && (
+          <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-xs text-[#D97706] dark:text-amber-300 flex items-center justify-between max-w-full">
+            <div className="max-w-5xl mx-auto w-full flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-medium">
+                <ShieldAlert className="w-4 h-4 flex-shrink-0" />
+                <span>{monitoringAlert}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMonitoringAlert('')}
+                className="text-[11px] font-semibold underline hover:no-underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Examination Workspace */}
         <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
@@ -902,11 +1018,10 @@ const TakeTest = () => {
                       <label
                         key={optIndex}
                         onClick={() => handleToggleMultiOption(optIndex)}
-                        className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${
-                          isSelected
-                            ? 'bg-indigo-50/70 border-indigo-600 text-indigo-950 dark:bg-indigo-950/40 dark:border-indigo-500 dark:text-indigo-200 ring-2 ring-indigo-500/20 shadow-xs'
-                            : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
-                        }`}
+                        className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
+                          ? 'bg-indigo-50/70 border-indigo-600 text-indigo-950 dark:bg-indigo-950/40 dark:border-indigo-500 dark:text-indigo-200 ring-2 ring-indigo-500/20 shadow-xs'
+                          : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
+                          }`}
                       >
                         <input
                           type="checkbox"
@@ -925,32 +1040,31 @@ const TakeTest = () => {
               {/* 7. SINGLE CHOICE RADIO (MCQ, Logical Reasoning, Quantitative, Verbal, Output Prediction) */}
               {['multiple_choice', 'logical_reasoning', 'quantitative_aptitude', 'verbal_ability', 'aptitude', 'output_prediction', 'technical'].includes(qType) &&
                 Array.isArray(currentQ?.options) && currentQ.options.length > 0 && (
-                <div className="space-y-2.5 pt-2">
-                  {currentQ.options.map((opt, optIndex) => {
-                    const isSelected = selectedAnswers[currentQIndex] === optIndex;
-                    return (
-                      <label
-                        key={optIndex}
-                        onClick={() => handleSelectOption(optIndex)}
-                        className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${
-                          isSelected
+                  <div className="space-y-2.5 pt-2">
+                    {currentQ.options.map((opt, optIndex) => {
+                      const isSelected = selectedAnswers[currentQIndex] === optIndex;
+                      return (
+                        <label
+                          key={optIndex}
+                          onClick={() => handleSelectOption(optIndex)}
+                          className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
                             ? 'bg-electric-50/70 border-electric-600 text-electric-950 dark:bg-electric-950/40 dark:border-electric-500 dark:text-electric-200 ring-2 ring-electric-500/20 shadow-xs'
                             : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name={`q-${currentQIndex}`}
-                          checked={isSelected}
-                          onChange={() => handleSelectOption(optIndex)}
-                          className="w-4 h-4 text-electric-600 focus:ring-electric-500 cursor-pointer"
-                        />
-                        <span>{opt}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+                            }`}
+                        >
+                          <input
+                            type="radio"
+                            name={`q-${currentQIndex}`}
+                            checked={isSelected}
+                            onChange={() => handleSelectOption(optIndex)}
+                            className="w-4 h-4 text-electric-600 focus:ring-electric-500 cursor-pointer"
+                          />
+                          <span>{opt}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
             </CardBody>
 
             <CardFooter className="flex flex-wrap items-center justify-between gap-3 py-3.5">

@@ -508,6 +508,14 @@ const startAttempt = async (req, res, next) => {
         );
     }
 
+    // Fetch test duration
+    const { data: testRow } = await supabase
+      .from('tests')
+      .select('duration_minutes')
+      .eq('id', testId)
+      .single();
+    const durationMinutes = Number(testRow?.duration_minutes) || 30;
+
     // Check for active in_progress attempt
     const { data: existingAttempt } = await supabase
       .from('attempts')
@@ -515,10 +523,29 @@ const startAttempt = async (req, res, next) => {
       .eq('test_id', testId)
       .eq('student_id', studentId)
       .eq('status', 'in_progress')
+      .order('started_at', { ascending: false })
+      .limit(1)
       .maybeSingle();
 
     if (existingAttempt) {
-      return res.json({ success: true, attempt: existingAttempt, message: 'Resumed existing attempt.' });
+      const startedAtMs = new Date(existingAttempt.started_at).getTime();
+      const expiresAtMs = startedAtMs + durationMinutes * 60 * 1000;
+      const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
+
+      if (remainingSeconds > 0) {
+        return res.json({
+          success: true,
+          attempt: { ...existingAttempt, remainingSeconds },
+          message: 'Resumed existing attempt.'
+        });
+      }
+
+      // Previous in_progress attempt was stale/expired without a submitted result:
+      // close it as abandoned so the student can start a fresh attempt.
+      await supabase
+        .from('attempts')
+        .update({ status: 'abandoned', completed_at: new Date().toISOString() })
+        .eq('id', existingAttempt.id);
     }
 
     // Create new attempt
@@ -544,7 +571,10 @@ const startAttempt = async (req, res, next) => {
       .eq('test_id', testId)
       .eq('student_id', studentId);
 
-    return res.status(201).json({ success: true, attempt: newAttempt });
+    return res.status(201).json({
+      success: true,
+      attempt: { ...newAttempt, remainingSeconds: durationMinutes * 60 }
+    });
   } catch (err) {
     next(err);
   }
@@ -569,37 +599,75 @@ const saveAnswer = async (req, res, next) => {
 
     const attemptId = attempt?.id || null;
 
-    // Upsert into submissions table
-    // Delete previous answer for this question in this attempt if exists
-    if (attemptId) {
-      await supabase
-        .from('submissions')
-        .delete()
-        .eq('attempt_id', attemptId)
-        .eq('question_index', questionIndex);
-    } else {
-      await supabase
-        .from('submissions')
-        .delete()
-        .eq('test_id', testId)
-        .eq('student_id', studentId)
-        .eq('question_index', questionIndex);
+    // Preserve graded coding submission if one already exists
+    let existingGraded = null;
+    if (submittedCode) {
+      const prevQuery = attemptId
+        ? supabase.from('submissions').select('id, is_correct, marks_awarded, submitted_code').eq('attempt_id', attemptId).eq('question_index', questionIndex)
+        : supabase.from('submissions').select('id, is_correct, marks_awarded, submitted_code').eq('test_id', testId).eq('student_id', studentId).eq('question_index', questionIndex);
+      const { data: prevSub } = await prevQuery.maybeSingle();
+      if (prevSub && (prevSub.is_correct || Number(prevSub.marks_awarded) > 0)) {
+        existingGraded = prevSub;
+      }
     }
 
-    const { data: saved, error } = await supabase
-      .from('submissions')
-      .insert({
-        attempt_id: attemptId,
-        test_id: testId,
-        student_id: studentId,
-        question_index: questionIndex,
-        selected_option: selectedOption !== undefined && selectedOption !== null ? Number(selectedOption) : null,
-        submitted_code: submittedCode ? String(submittedCode) : null,
-        is_correct: false,
-        marks_awarded: 0,
-      })
-      .select()
-      .single();
+    let saved, error;
+    if (existingGraded) {
+      let updatedPayload = existingGraded.submitted_code;
+      try {
+        const parsed = JSON.parse(existingGraded.submitted_code || '{}');
+        try {
+          const draft = JSON.parse(submittedCode);
+          if (draft && draft.sourceCode) parsed.sourceCode = draft.sourceCode;
+        } catch {
+          parsed.sourceCode = String(submittedCode);
+        }
+        updatedPayload = JSON.stringify(parsed);
+      } catch {}
+
+      const resUpdate = await supabase
+        .from('submissions')
+        .update({ submitted_code: updatedPayload })
+        .eq('id', existingGraded.id)
+        .select()
+        .single();
+      saved = resUpdate.data;
+      error = resUpdate.error;
+    } else {
+      // Upsert into submissions table
+      // Delete previous answer for this question in this attempt if exists
+      if (attemptId) {
+        await supabase
+          .from('submissions')
+          .delete()
+          .eq('attempt_id', attemptId)
+          .eq('question_index', questionIndex);
+      } else {
+        await supabase
+          .from('submissions')
+          .delete()
+          .eq('test_id', testId)
+          .eq('student_id', studentId)
+          .eq('question_index', questionIndex);
+      }
+
+      const resInsert = await supabase
+        .from('submissions')
+        .insert({
+          attempt_id: attemptId,
+          test_id: testId,
+          student_id: studentId,
+          question_index: questionIndex,
+          selected_option: selectedOption !== undefined && selectedOption !== null ? Number(selectedOption) : null,
+          submitted_code: submittedCode ? String(submittedCode) : null,
+          is_correct: false,
+          marks_awarded: 0,
+        })
+        .select()
+        .single();
+      saved = resInsert.data;
+      error = resInsert.error;
+    }
 
     if (error) return next(new Error(error.message));
 

@@ -93,10 +93,40 @@ const runLocalJavaScript = (sourceCode, stdin = '') => {
     stdout: logs.join('\n'),
     stderr: errorOutput,
     compile_output: '',
+    message: '',
+    exit_code: errorOutput ? 1 : 0,
     time: duration.toFixed(3),
     memory: 2048,
     status
   };
+};
+
+/**
+ * Map Judge0 status IDs to standardized status categories
+ */
+const classifyJudge0Status = (execRes) => {
+  const statusId = execRes?.status?.id;
+  const desc = execRes?.status?.description || '';
+
+  if (statusId === 6 || execRes?.compile_output) {
+    return 'Compilation Error';
+  }
+  if (statusId === 5) {
+    return 'Time Limit Exceeded';
+  }
+  if (statusId === 13) {
+    return 'Internal Error';
+  }
+  if (statusId === 14 || (statusId >= 7 && statusId <= 12) || execRes?.stderr) {
+    return desc || 'Runtime Error';
+  }
+  if (statusId === 4) {
+    return 'Wrong Answer';
+  }
+  if (statusId === 3) {
+    return 'Accepted';
+  }
+  return desc || 'Internal Error';
 };
 
 /**
@@ -146,7 +176,7 @@ const executeCode = async ({
 
   try {
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    const timeoutId = setTimeout(() => controller.abort(), 20000);
 
     const response = await fetch(`${apiUrl}/submissions?base64_encoded=true&wait=true`, {
       method: 'POST',
@@ -170,17 +200,19 @@ const executeCode = async ({
         stdout: '',
         stderr: `Judge0 execution service returned HTTP ${response.status}: ${errText}`,
         compile_output: '',
+        message: '',
+        exit_code: null,
         time: '0',
         memory: 0,
-        status: { id: 13, description: `Service Error (${response.status})` }
+        status: { id: 13, description: `Internal Error (HTTP ${response.status})` }
       };
     }
 
     let data = await response.json();
 
     // Poll if Judge0 returned In Queue (1) or Processing (2)
-    if (data.token && data.status?.id <= 2) {
-      for (let attempt = 0; attempt < 10; attempt++) {
+    if (data.token && (!data.status || data.status.id <= 2)) {
+      for (let attempt = 0; attempt < 15; attempt++) {
         await new Promise((r) => setTimeout(r, 1000));
         const pollRes = await fetch(`${apiUrl}/submissions/${data.token}?base64_encoded=true`, { headers });
         if (!pollRes.ok) break;
@@ -189,16 +221,31 @@ const executeCode = async ({
       }
     }
 
-    return {
+    const decoded = {
       stdout: decodeBase64(data.stdout),
       stderr: decodeBase64(data.stderr),
       compile_output: decodeBase64(data.compile_output),
       message: decodeBase64(data.message),
+      exit_code: data.exit_code !== undefined ? data.exit_code : null,
       time: data.time || '0.000',
       memory: data.memory || 0,
-      status: data.status || { id: 3, description: 'Accepted' },
+      status: data.status || { id: 13, description: 'Internal Error' },
       token: data.token
     };
+
+    if (decoded.status?.id !== 3) {
+      console.log('[Judge0] Execution result:', {
+        language,
+        languageId,
+        status: decoded.status,
+        exit_code: decoded.exit_code,
+        stderr: decoded.stderr ? decoded.stderr.slice(0, 500) : '',
+        compile_output: decoded.compile_output ? decoded.compile_output.slice(0, 500) : '',
+        stdout: decoded.stdout ? decoded.stdout.slice(0, 200) : ''
+      });
+    }
+
+    return decoded;
   } catch (err) {
     console.error('[Judge0] Execution exception:', err.message);
 
@@ -211,9 +258,11 @@ const executeCode = async ({
       stdout: '',
       stderr: `Code execution request failed: ${err.message}`,
       compile_output: '',
+      message: err.message || '',
+      exit_code: null,
       time: '0',
       memory: 0,
-      status: { id: 13, description: 'Execution Request Failed' }
+      status: { id: 13, description: 'Internal Error' }
     };
   }
 };
@@ -249,62 +298,88 @@ const runAgainstTestCases = async ({ sourceCode, language, testCases = [] }) => 
   let maxTime = 0;
   let maxMemory = 0;
   let overallStatus = 'Accepted';
+  let firstErrorMessage = '';
+
+  const normalize = (s) =>
+    String(s ?? '')
+      .replace(/\r\n/g, '\n')
+      .replace(/\r/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n+$/, '')
+      .trim();
 
   for (let i = 0; i < testCases.length; i++) {
     const tc = testCases[i];
-    const input = tc.input || '';
-    const expected = (tc.expectedOutput || '').trim();
+    const input = tc.input !== undefined && tc.input !== null ? String(tc.input) : '';
+    const rawExpected = tc.expectedOutput !== undefined ? tc.expectedOutput : tc.expected_output;
+    const expected = normalize(rawExpected);
+    const isHidden = Boolean(tc.isHidden ?? tc.is_hidden);
 
     const execRes = await executeCode({
       sourceCode,
       language,
       stdin: input,
-      expectedOutput: expected
+      expectedOutput: expected || null
     });
 
-    // Normalized whitespace comparison (handles trailing newlines, CRLF, extra spaces)
-    const normalize = (s) => (s || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n+$/, '').trim();
-    const actual = (execRes.stdout || '').trim();
-    const isMatchingOutput = expected ? normalize(execRes.stdout) === normalize(expected) : true;
-    const isExecutionSuccessful = execRes.status?.id === 3 && !execRes.compile_output;
+    const normalizedActual = normalize(execRes.stdout);
+    const isMatchingOutput = expected ? normalizedActual === expected : true;
+    const statusId = execRes.status?.id;
+    // Accept status 3 (Accepted), or status 4 (Wrong Answer) when normalized output matches and no stderr/compile_output
+    const isExecutionSuccessful =
+      (statusId === 3 || (statusId === 4 && isMatchingOutput && !execRes.stderr)) &&
+      !execRes.compile_output;
     const passed = isMatchingOutput && isExecutionSuccessful;
 
+    const rawErrorDetail =
+      (execRes.compile_output && execRes.compile_output.trim()) ||
+      (execRes.stderr && execRes.stderr.trim()) ||
+      (execRes.message && execRes.message.trim()) ||
+      '';
+
+    let caseStatus = 'Wrong Answer';
     if (passed) {
+      caseStatus = 'Accepted';
       passedCount++;
-    } else if (overallStatus === 'Accepted') {
-      if (execRes.compile_output) overallStatus = 'Compilation Error';
-      else if (execRes.status?.id === 5) overallStatus = 'Time Limit Exceeded';
-      else if (execRes.stderr || execRes.status?.id >= 7) overallStatus = 'Runtime Error';
-      else overallStatus = 'Wrong Answer';
+    } else {
+      caseStatus = classifyJudge0Status(execRes);
+      if (caseStatus === 'Accepted' && !isMatchingOutput) {
+        caseStatus = 'Wrong Answer';
+      }
+
+      if (overallStatus === 'Accepted') {
+        if (caseStatus === 'Compilation Error') overallStatus = 'Compilation Error';
+        else if (caseStatus === 'Time Limit Exceeded') overallStatus = 'Time Limit Exceeded';
+        else if (caseStatus === 'Internal Error') overallStatus = 'Internal Error';
+        else if (caseStatus === 'Wrong Answer') overallStatus = 'Wrong Answer';
+        else overallStatus = caseStatus;
+      }
+
+      if (!firstErrorMessage && rawErrorDetail) {
+        firstErrorMessage = rawErrorDetail;
+      } else if (!firstErrorMessage && caseStatus !== 'Wrong Answer') {
+        firstErrorMessage = caseStatus;
+      }
     }
 
     const tFloat = parseFloat(execRes.time) || 0;
     if (tFloat > maxTime) maxTime = tFloat;
     if (execRes.memory > maxMemory) maxMemory = execRes.memory;
 
-    let caseStatus = 'Wrong Answer';
-    if (passed) {
-      caseStatus = 'Accepted';
-    } else if (execRes.compile_output || execRes.status?.id === 6) {
-      caseStatus = 'Compilation Error';
-    } else if (execRes.status?.id === 5) {
-      caseStatus = 'Time Limit Exceeded';
-    } else if (execRes.stderr || (execRes.status?.id && execRes.status.id >= 7)) {
-      caseStatus = execRes.status?.description || 'Runtime Error';
-    }
-
     results.push({
       testCaseIndex: i + 1,
-      input: tc.isHidden ? '[HIDDEN TEST CASE]' : input,
-      expectedOutput: tc.isHidden ? '[HIDDEN]' : expected,
-      actualOutput: tc.isHidden ? (passed ? '[PASSED]' : '[FAILED]') : normalize(execRes.stdout),
+      input: isHidden ? '[HIDDEN TEST CASE]' : input,
+      expectedOutput: isHidden ? '[HIDDEN]' : expected,
+      actualOutput: isHidden ? (passed ? '[PASSED]' : '[FAILED]') : normalizedActual,
       passed,
       time: execRes.time,
       memory: execRes.memory,
+      exitCode: execRes.exit_code ?? null,
       status: caseStatus,
-      compileOutput: tc.isHidden ? null : execRes.compile_output,
-      stderr: tc.isHidden ? null : execRes.stderr,
-      isHidden: !!tc.isHidden
+      compileOutput: execRes.compile_output || null,
+      stderr: execRes.stderr || null,
+      errorMessage: passed ? null : (rawErrorDetail || caseStatus),
+      isHidden
     });
   }
 
@@ -315,6 +390,7 @@ const runAgainstTestCases = async ({ sourceCode, language, testCases = [] }) => 
     executionTime: maxTime.toFixed(3),
     memoryUsed: maxMemory,
     status: overallStatus,
+    errorMessage: firstErrorMessage || null,
     results
   };
 };
