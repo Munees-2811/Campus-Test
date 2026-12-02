@@ -40,6 +40,35 @@ import {
   Maximize
 } from 'lucide-react';
 
+const MAX_FULLSCREEN_EXITS = 3;
+
+const getFullscreenElement = () =>
+  document.fullscreenElement ||
+  document.webkitFullscreenElement ||
+  document.mozFullScreenElement ||
+  document.msFullscreenElement ||
+  null;
+
+const requestAppFullscreen = async () => {
+  const el = document.documentElement;
+  if (el.requestFullscreen) return el.requestFullscreen();
+  if (el.webkitRequestFullscreen) return el.webkitRequestFullscreen();
+  if (el.mozRequestFullScreen) return el.mozRequestFullScreen();
+  if (el.msRequestFullscreen) return el.msRequestFullscreen();
+};
+
+const exitAppFullscreen = async () => {
+  if (!getFullscreenElement()) return;
+  try {
+    if (document.exitFullscreen) await document.exitFullscreen();
+    else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+    else if (document.mozCancelFullScreen) await document.mozCancelFullScreen();
+    else if (document.msExitFullscreen) await document.msExitFullscreen();
+  } catch {
+    // Ignore browser fullscreen exit errors
+  }
+};
+
 const TakeTest = () => {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -69,9 +98,14 @@ const TakeTest = () => {
 
   // Track attempt id & exam monitoring state
   const attemptIdRef = useRef(null);
+  const isSubmittingRef = useRef(false);
+  const handleSubmitTestRef = useRef(null);
+  const [hasEnteredExam, setHasEnteredExam] = useState(false);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isFullscreenWarningOpen, setIsFullscreenWarningOpen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState('');
   const [monitoringAlert, setMonitoringAlert] = useState('');
 
   useEffect(() => {
@@ -196,15 +230,17 @@ const TakeTest = () => {
     fetchTest();
   }, [id]);
 
-  // Countdown timer with auto-submit
+  // Countdown timer with auto-submit (starts only after student enters Full-Screen Mode)
   useEffect(() => {
-    if (!test || submissionResult || timeLeft <= 0) return;
+    if (!test || !hasEnteredExam || isFullscreenWarningOpen || submissionResult || timeLeft <= 0) return;
 
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          handleSubmitTest();
+          if (handleSubmitTestRef.current) {
+            handleSubmitTestRef.current();
+          }
           return 0;
         }
         return prev - 1;
@@ -212,17 +248,17 @@ const TakeTest = () => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [test, submissionResult, timeLeft]);
+  }, [test, hasEnteredExam, isFullscreenWarningOpen, submissionResult, timeLeft]);
 
-  // Exam monitoring: track tab switches & fullscreen exits
+  // Exam monitoring: track tab switches & strict fullscreen exits (with vendor prefixes)
   useEffect(() => {
-    if (!test || submissionResult) return;
+    if (!test || !hasEnteredExam || submissionResult) return;
 
-    let wasFullscreen = !!document.fullscreenElement;
+    let wasFullscreen = !!getFullscreenElement();
     setIsFullscreen(wasFullscreen);
 
     const handleVisibilityChange = () => {
-      if (document.hidden) {
+      if (document.hidden && !isSubmittingRef.current) {
         setTabSwitchCount((c) => {
           const next = c + 1;
           setMonitoringAlert(
@@ -240,18 +276,40 @@ const TakeTest = () => {
     };
 
     const handleFullscreenChange = () => {
-      const nowFs = !!document.fullscreenElement;
+      const nowFs = !!getFullscreenElement();
       setIsFullscreen(nowFs);
-      if (wasFullscreen && !nowFs) {
-        setFullscreenExitCount((c) => c + 1);
-        setMonitoringAlert('Fullscreen exit detected and logged. Please return to fullscreen mode.');
-        testService
-          .recordMonitoringEvent(id, {
-            eventType: 'fullscreen_exit',
-            attemptId: attemptIdRef.current
-          })
-          .catch(() => { });
+
+      if (wasFullscreen && !nowFs && !isSubmittingRef.current) {
+        setFullscreenExitCount((prev) => {
+          const next = prev + 1;
+
+          testService
+            .recordMonitoringEvent(id, {
+              eventType: 'fullscreen_exit',
+              attemptId: attemptIdRef.current,
+              details: `Exit #${next} of ${MAX_FULLSCREEN_EXITS}`
+            })
+            .catch(() => { });
+
+          if (next > MAX_FULLSCREEN_EXITS) {
+            setIsFullscreenWarningOpen(false);
+            setMonitoringAlert(
+              `Maximum full-screen exits (${MAX_FULLSCREEN_EXITS}) exceeded. Submitting your exam automatically.`
+            );
+            if (handleSubmitTestRef.current && !isSubmittingRef.current) {
+              handleSubmitTestRef.current();
+            }
+          } else {
+            setIsFullscreenWarningOpen(true);
+            setMonitoringAlert(
+              `Fullscreen exit detected (${next}/${MAX_FULLSCREEN_EXITS}). Re-enter fullscreen to continue.`
+            );
+          }
+          return next;
+        });
       } else if (!wasFullscreen && nowFs) {
+        setIsFullscreenWarningOpen(false);
+        setFullscreenError('');
         testService
           .recordMonitoringEvent(id, {
             eventType: 'fullscreen_enter',
@@ -259,25 +317,55 @@ const TakeTest = () => {
           })
           .catch(() => { });
       }
+
       wasFullscreen = nowFs;
     };
 
+    const fsEvents = [
+      'fullscreenchange',
+      'webkitfullscreenchange',
+      'mozfullscreenchange',
+      'MSFullscreenChange'
+    ];
+
     document.addEventListener('visibilitychange', handleVisibilityChange);
-    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    fsEvents.forEach((evt) => document.addEventListener(evt, handleFullscreenChange));
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
-      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+      fsEvents.forEach((evt) => document.removeEventListener(evt, handleFullscreenChange));
     };
-  }, [id, test, submissionResult]);
+  }, [id, test, hasEnteredExam, submissionResult]);
+
+  // Cleanly exit fullscreen if component unmounts while still in fullscreen
+  useEffect(() => {
+    return () => {
+      exitAppFullscreen();
+    };
+  }, []);
+
+  const handleStartExamFullscreen = async () => {
+    setFullscreenError('');
+    try {
+      await requestAppFullscreen();
+      setIsFullscreen(true);
+      setIsFullscreenWarningOpen(false);
+      setHasEnteredExam(true);
+    } catch {
+      setFullscreenError(
+        'Full-screen mode was blocked by your browser. Please allow full-screen access and click "Start Test in Full Screen" again.'
+      );
+    }
+  };
 
   const handleEnterFullscreen = async () => {
+    setFullscreenError('');
     try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      }
+      await requestAppFullscreen();
+      setIsFullscreen(true);
+      setIsFullscreenWarningOpen(false);
     } catch {
-      // Ignore browser gesture restrictions
+      setFullscreenError('Unable to enter full-screen mode. Please click the button again.');
     }
   };
 
@@ -424,9 +512,12 @@ const TakeTest = () => {
 
   // Submit and Evaluated Test in Supabase
   const handleSubmitTest = async () => {
+    if (isSubmittingRef.current) return;
+    isSubmittingRef.current = true;
     try {
       setIsSubmitting(true);
       setIsConfirmModalOpen(false);
+      setIsFullscreenWarningOpen(false);
 
       const questions = test.questions || [];
       const formattedAnswers = questions.map((q, idx) => {
@@ -484,13 +575,17 @@ const TakeTest = () => {
         tabSwitchCount
       });
 
+      await exitAppFullscreen();
       setSubmissionResult(res.result);
     } catch (err) {
+      isSubmittingRef.current = false;
       alert(err.message || 'Submission failed. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  handleSubmitTestRef.current = handleSubmitTest;
 
   const formatTime = (seconds) => {
     const mins = Math.floor(seconds / 60);
@@ -649,6 +744,135 @@ const TakeTest = () => {
     );
   }
 
+  // Pre-Test Full-Screen Mode Gate (questions and timer remain paused until activated)
+  if (!hasEnteredExam) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-navy-950 flex items-center justify-center p-4 transition-colors">
+        <Card className="max-w-lg w-full border-slate-200 dark:border-navy-800 shadow-xl">
+          <CardHeader className="p-6 border-b border-slate-100 dark:border-navy-800 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-electric-600/10 text-electric-600 dark:text-electric-400 flex items-center justify-center flex-shrink-0">
+              <Maximize className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900 dark:text-white">
+                {test.title}
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Strict Full-Screen Proctored Examination
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody className="p-6 space-y-4 text-xs text-slate-600 dark:text-slate-300">
+            <div className="grid grid-cols-2 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-navy-900 border border-slate-100 dark:border-navy-800">
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Duration</div>
+                <div className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">
+                  {test.durationMinutes || 30} Minutes
+                </div>
+              </div>
+              <div>
+                <div className="text-[10px] uppercase tracking-wider text-slate-400">Questions</div>
+                <div className="font-bold text-sm text-slate-900 dark:text-white mt-0.5">
+                  {test.questions?.length || 0} Items
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-2 leading-relaxed">
+              <p className="font-semibold text-slate-900 dark:text-white">
+                Before you begin, please review the exam rules:
+              </p>
+              <ul className="space-y-1.5 list-disc pl-4">
+                <li>Full-screen mode is <strong>mandatory</strong> for the entire duration of the exam.</li>
+                <li>Exiting full-screen mode pauses the exam and logs a violation warning.</li>
+                <li>Exceeding <strong>{MAX_FULLSCREEN_EXITS} full-screen exits</strong> will automatically submit your test.</li>
+                <li>Switching browser tabs or minimizing the window is tracked and reported.</li>
+              </ul>
+            </div>
+
+            {fullscreenError && (
+              <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                <span>{fullscreenError}</span>
+              </div>
+            )}
+
+            <div className="flex flex-col sm:flex-row gap-2 pt-2">
+              <Button
+                variant="outline"
+                className="sm:w-1/3"
+                onClick={() => navigate('/student/dashboard')}
+              >
+                Back to Dashboard
+              </Button>
+              <Button
+                variant="primary"
+                className="sm:w-2/3 flex items-center justify-center gap-2"
+                onClick={handleStartExamFullscreen}
+              >
+                <Maximize className="w-4 h-4" />
+                <span>Start Test in Full Screen</span>
+              </Button>
+            </div>
+          </CardBody>
+        </Card>
+      </div>
+    );
+  }
+
+  const remainingWarnings = Math.max(0, MAX_FULLSCREEN_EXITS - fullscreenExitCount);
+
+  const fullscreenWarningModal = (
+    <Modal
+      isOpen={isFullscreenWarningOpen}
+      onClose={() => {}}
+      title="Full-Screen Mode Required"
+      maxWidth="max-w-md"
+    >
+      <div className="space-y-4 text-xs">
+        <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
+          <ShieldAlert className="w-5 h-5 flex-shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-semibold">
+              You exited full-screen mode. Full-screen mode is mandatory during this exam.
+            </p>
+            <p>
+              The test interface and timer are paused until you return to full-screen mode.
+            </p>
+          </div>
+        </div>
+
+        <div className="p-3 rounded-xl bg-slate-50 dark:bg-navy-850 border border-slate-200 dark:border-navy-800 flex items-center justify-between font-mono">
+          <span className="text-slate-600 dark:text-slate-300">
+            Exits Recorded: <strong>{fullscreenExitCount} / {MAX_FULLSCREEN_EXITS}</strong>
+          </span>
+          <Badge variant={remainingWarnings === 0 ? 'danger' : 'warning'}>
+            {remainingWarnings} {remainingWarnings === 1 ? 'warning' : 'warnings'} remaining
+          </Badge>
+        </div>
+
+        {remainingWarnings === 0 && (
+          <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+            Final warning: exiting full-screen mode one more time will automatically submit your test.
+          </p>
+        )}
+
+        {fullscreenError && (
+          <p className="text-[11px] text-rose-600 dark:text-rose-400">{fullscreenError}</p>
+        )}
+
+        <Button
+          variant="primary"
+          className="w-full flex items-center justify-center gap-2"
+          onClick={handleEnterFullscreen}
+        >
+          <Maximize className="w-4 h-4" />
+          <span>Re-enter Full Screen</span>
+        </Button>
+      </div>
+    </Modal>
+  );
+
   const currentQ = test.questions[currentQIndex];
   const totalQ = test.questions.length;
   const qType = currentQ?.type || 'multiple_choice';
@@ -679,7 +903,8 @@ const TakeTest = () => {
             </button>
           </div>
         )}
-        <CodingArenaView
+        <div className={isFullscreenWarningOpen ? 'pointer-events-none blur-sm select-none' : ''}>
+          <CodingArenaView
           test={test}
           currentQIndex={currentQIndex}
           setCurrentQIndex={setCurrentQIndex}
@@ -705,10 +930,14 @@ const TakeTest = () => {
           onSubmitExam={() => setIsConfirmModalOpen(true)}
           onNavigateHome={() => {
             if (window.confirm('Return to student dashboard? Your current code and answers are automatically saved.')) {
+              exitAppFullscreen();
               navigate('/student/dashboard');
             }
           }}
         />
+        </div>
+
+        {fullscreenWarningModal}
 
         {/* Confirmation Modal */}
         <Modal
@@ -763,35 +992,55 @@ const TakeTest = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-navy-950 flex flex-col justify-between transition-colors">
-      <div>
-        {/* Exam Navigation Bar */}
-        <header className="sticky top-0 z-40 bg-white/95 dark:bg-navy-900/95 backdrop-blur-sm border-b border-slate-200 dark:border-navy-800">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-            <div className="flex items-center space-x-3 truncate mr-4">
-              <div className="w-8 h-8 rounded-lg bg-navy-900 dark:bg-electric-600 text-white flex items-center justify-center flex-shrink-0">
-                <GraduationCap className="w-4 h-4" />
+    <div className="min-h-screen bg-[#F0F7FF] dark:bg-navy-950 flex flex-col justify-between transition-colors">
+      <div className={isFullscreenWarningOpen ? 'pointer-events-none blur-sm select-none' : ''}>
+        {/* Exam Navigation Bar with subtle examination illustration in header only */}
+        <header className="sticky top-0 z-40 relative overflow-hidden bg-white/95 dark:bg-navy-900/95 backdrop-blur-sm border-b border-[#BFDBFE] dark:border-navy-800 shadow-xs">
+          {/* Subtle examination-related header illustration (top header only) */}
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-45 dark:opacity-15"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <pattern id="examHeaderMotif" width="180" height="64" patternUnits="userSpaceOnUse">
+                <rect x="18" y="14" width="22" height="28" rx="3" fill="none" stroke="#93C5FD" strokeWidth="1.2" />
+                <line x1="23" y1="22" x2="35" y2="22" stroke="#93C5FD" strokeWidth="1.2" />
+                <line x1="23" y1="28" x2="33" y2="28" stroke="#93C5FD" strokeWidth="1.2" />
+                <circle cx="96" cy="30" r="11" fill="none" stroke="#BFDBFE" strokeWidth="1.2" />
+                <path d="M91 30 l3.5 3.5 l6.5 -7" fill="none" stroke="#93C5FD" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+                <path d="M145 20 l12 6 l-12 6 l-12 -6 z" fill="none" stroke="#BFDBFE" strokeWidth="1.2" />
+                <path d="M138 30 v8 c0 2.5 14 2.5 14 0 v-8" fill="none" stroke="#BFDBFE" strokeWidth="1.1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#examHeaderMotif)" />
+          </svg>
+
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="flex items-center space-x-3 truncate mr-2">
+              <div className="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+                <GraduationCap className="w-5 h-5" />
               </div>
               <div className="truncate">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
+                <h2 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-white truncate">
                   {test.title}
                 </h2>
                 <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <span>Question {currentQIndex + 1} of {totalQ}</span>
                   <span>•</span>
-                  <span className="text-emerald-600 dark:text-emerald-400 font-medium">
+                  <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                     {totalAnsweredCount} Answered
                   </span>
                   {markedForReview.size > 0 && (
                     <>
                       <span>•</span>
-                      <span className="text-amber-600 dark:text-amber-400 font-medium">
-                        {markedForReview.size} Marked for Review
+                      <span className="text-amber-600 dark:text-amber-400 font-semibold">
+                        {markedForReview.size} Marked
                       </span>
                     </>
                   )}
                   {autoSaveStatus === 'saving' && (
-                    <span className="text-[10px] text-electric-600 animate-pulse">
+                    <span className="text-[10px] text-[#2563EB] font-semibold animate-pulse">
                       (Saving...)
                     </span>
                   )}
@@ -799,14 +1048,13 @@ const TakeTest = () => {
               </div>
             </div>
 
-            <div className="flex items-center space-x-3 flex-shrink-0">
-              {/* Proctoring / Monitoring Indicator */}
+            <div className="flex items-center space-x-2.5 sm:space-x-3 flex-shrink-0">
               {!isFullscreen && (
                 <button
                   type="button"
                   onClick={handleEnterFullscreen}
                   title="Enter Fullscreen Exam Mode"
-                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-navy-700 text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-navy-800 transition-colors"
+                  className="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-[#BFDBFE] dark:border-navy-700 text-[#1E3A8A] dark:text-slate-200 hover:bg-[#EFF6FF] dark:hover:bg-navy-800 transition-colors"
                 >
                   <Maximize className="w-3.5 h-3.5 text-[#2563EB]" />
                   <span>Fullscreen</span>
@@ -823,21 +1071,23 @@ const TakeTest = () => {
                 </div>
               )}
 
-              {/* Countdown Timer */}
+              {/* Clear Countdown Timer */}
               <div
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs font-bold border ${timeLeft <= 300
-                  ? 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 animate-pulse'
-                  : 'bg-slate-100 text-slate-700 dark:bg-navy-800 dark:text-slate-200 border-slate-200 dark:border-navy-700'
+                className={`flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl font-mono text-xs sm:text-sm font-bold border shadow-2xs ${timeLeft <= 300
+                  ? 'bg-rose-50 text-rose-600 border-rose-300 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800 animate-pulse'
+                  : 'bg-[#EFF6FF] text-[#1D4ED8] border-[#93C5FD] dark:bg-navy-800 dark:text-electric-300 dark:border-navy-700'
                   }`}
               >
-                <Clock className="w-3.5 h-3.5" />
+                <Clock className="w-4 h-4" />
                 <span>{formatTime(timeLeft)}</span>
               </div>
 
               {/* Theme toggle */}
               <button
+                type="button"
                 onClick={toggleTheme}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-navy-800"
+                className="p-1.5 rounded-lg text-slate-500 hover:bg-[#EFF6FF] dark:hover:bg-navy-800 transition-colors"
+                title="Toggle theme"
               >
                 {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-navy-800" />}
               </button>
@@ -846,16 +1096,17 @@ const TakeTest = () => {
                 variant="success"
                 size="sm"
                 onClick={() => setIsConfirmModalOpen(true)}
+                className="font-bold shadow-xs"
               >
-                Submit Exam
+                Submit Test
               </Button>
             </div>
           </div>
 
           {/* Micro Progress Line */}
-          <div className="w-full bg-slate-100 dark:bg-navy-800 h-1">
+          <div className="relative w-full bg-[#DBEAFE] dark:bg-navy-800 h-1">
             <div
-              className="bg-electric-600 dark:bg-electric-500 h-1 transition-all duration-300"
+              className="bg-[#2563EB] dark:bg-electric-500 h-1 transition-all duration-300"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -863,7 +1114,7 @@ const TakeTest = () => {
 
         {monitoringAlert && (
           <div className="bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-xs text-[#D97706] dark:text-amber-300 flex items-center justify-between max-w-full">
-            <div className="max-w-5xl mx-auto w-full flex items-center justify-between gap-3">
+            <div className="max-w-7xl mx-auto w-full flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 font-medium">
                 <ShieldAlert className="w-4 h-4 flex-shrink-0" />
                 <span>{monitoringAlert}</span>
@@ -879,296 +1130,375 @@ const TakeTest = () => {
           </div>
         )}
 
-        {/* Examination Workspace */}
-        <main className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-          <Card>
-            <CardHeader className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="p-1.5 rounded-md bg-slate-100 dark:bg-navy-800">
-                  {getTypeIcon(qType)}
-                </span>
-                <span className="text-[11px] font-bold text-electric-600 dark:text-electric-400 uppercase tracking-wider">
-                  Question {currentQIndex + 1} of {totalQ} ({qType.replace(/_/g, ' ').toUpperCase()})
-                </span>
-                {isCurrentMarked && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 flex items-center gap-1">
-                    <Bookmark className="w-3 h-3" /> Marked for Review
-                  </span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">
-                  Weight: {currentQ?.marks || 1} mark(s)
-                </span>
-                {/* Clear Answer Button */}
-                <button
-                  type="button"
-                  onClick={handleClearAnswer}
-                  className="text-xs font-semibold text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-navy-800 transition-colors"
-                >
-                  Clear Answer
-                </button>
-              </div>
-            </CardHeader>
-
-            <CardBody className="space-y-6 py-6">
-              <p className="text-base font-semibold text-slate-900 dark:text-white leading-relaxed">
-                {currentQ?.questionText}
-              </p>
-
-              {/* 1. CODE SNIPPET for Output Prediction */}
-              {qType === 'output_prediction' && currentQ?.codeSnippet && (
-                <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 font-mono text-xs text-emerald-400 overflow-x-auto">
-                  <pre>{currentQ.codeSnippet}</pre>
-                </div>
-              )}
-
-              {/* 2. DDL SCHEMA for SQL Challenge */}
-              {qType === 'sql' && currentQ?.schemaSql && (
-                <div className="space-y-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    Database Schema DDL:
-                  </span>
-                  <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 font-mono text-xs text-sky-300 overflow-x-auto">
-                    <pre>{currentQ.schemaSql}</pre>
+        {/* Distraction-Free Examination Workspace with Right-Side Navigation Panel */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left/Main Column: White Question Card */}
+            <div className="lg:col-span-8">
+              <Card className="bg-white dark:bg-navy-900 border border-[#BFDBFE] dark:border-navy-800 shadow-md rounded-2xl overflow-hidden">
+                <CardHeader className="bg-[#F8FBFF] dark:bg-navy-900 border-b border-[#E2E8F0] dark:border-navy-800 flex flex-wrap items-center justify-between gap-2 px-6 py-4">
+                  <div className="flex items-center gap-2.5">
+                    <span className="p-1.5 rounded-lg bg-[#EFF6FF] dark:bg-navy-800 border border-[#BFDBFE] dark:border-navy-700">
+                      {getTypeIcon(qType)}
+                    </span>
+                    <span className="text-xs font-bold text-[#2563EB] dark:text-electric-400 uppercase tracking-wider">
+                      Question {currentQIndex + 1} of {totalQ}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-navy-800 text-slate-600 dark:text-slate-300 uppercase">
+                      {qType.replace(/_/g, ' ')}
+                    </span>
+                    {isCurrentMarked && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 flex items-center gap-1">
+                        <Bookmark className="w-3 h-3" /> Marked
+                      </span>
+                    )}
                   </div>
-                </div>
-              )}
 
-              {/* 3. CODE EDITOR for Coding & Debugging Arenas */}
-              {['coding', 'debugging'].includes(qType) && (
-                <div className="space-y-4">
-                  {/* Flawed Code Banner for Debugging Arena */}
-                  {qType === 'debugging' && currentQ?.buggyCode && (
-                    <div className="space-y-1.5 p-3.5 bg-rose-50/70 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-900/60 text-xs">
-                      <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-bold uppercase tracking-wider text-[11px]">
-                        <Bug className="w-3.5 h-3.5" /> Reference Flawed Code (Inspect the defect below):
-                      </div>
-                      <pre className="p-2.5 bg-slate-950 rounded-lg text-rose-300 font-mono text-[11px] overflow-x-auto border border-rose-900/40">
-                        {currentQ.buggyCode}
-                      </pre>
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
+                      {currentQ?.marks || 1} mark(s)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleClearAnswer}
+                      className="text-xs font-semibold text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 px-2.5 py-1 rounded-lg hover:bg-rose-50 dark:hover:bg-navy-800 transition-colors"
+                    >
+                      Clear Answer
+                    </button>
+                  </div>
+                </CardHeader>
+
+                <CardBody className="space-y-6 px-6 py-6">
+                  <p className="text-base sm:text-lg font-semibold text-[#0F172A] dark:text-white leading-relaxed">
+                    {currentQ?.questionText}
+                  </p>
+
+                  {/* 1. CODE SNIPPET for Output Prediction */}
+                  {qType === 'output_prediction' && currentQ?.codeSnippet && (
+                    <div className="p-4 bg-slate-900 rounded-xl border border-slate-800 font-mono text-xs text-emerald-400 overflow-x-auto">
+                      <pre>{currentQ.codeSnippet}</pre>
                     </div>
                   )}
 
-                  {/* Monaco Code Editor */}
-                  <div className="space-y-2">
-                    <CodeEditor
-                      language={selectedLanguages[currentQIndex] || currentQ?.language || 'javascript'}
-                      value={codeAnswers[currentQIndex] || ''}
-                      onChange={handleCodeChange}
-                      onLanguageChange={(newLang) => {
-                        setSelectedLanguages((prev) => ({ ...prev, [currentQIndex]: newLang }));
-                      }}
-                      starterCode={currentQ?.starterCode || currentQ?.buggyCode || ''}
-                      height="380px"
-                    />
-                  </div>
+                  {/* 2. DDL SCHEMA for SQL Challenge */}
+                  {qType === 'sql' && currentQ?.schemaSql && (
+                    <div className="space-y-2">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                        Database Schema DDL:
+                      </span>
+                      <div className="p-3 bg-slate-900 rounded-xl border border-slate-800 font-mono text-xs text-sky-300 overflow-x-auto">
+                        <pre>{currentQ.schemaSql}</pre>
+                      </div>
+                    </div>
+                  )}
 
-                  {/* Interactive Execution & Test Cases Panel */}
-                  <CodeExecutionPanel
-                    testId={id}
-                    questionIndex={currentQIndex}
-                    sourceCode={codeAnswers[currentQIndex] || ''}
-                    language={selectedLanguages[currentQIndex] || currentQ?.language || 'javascript'}
-                    testCases={currentQ?.testCases || []}
-                    onSubmissionResult={(execRes) => {
-                      setCodeExecutionResults((prev) => ({
-                        ...prev,
-                        [currentQIndex]: execRes
-                      }));
-                      // Construct and auto-save the evaluated state
-                      const serializedCode = JSON.stringify({
-                        sourceCode: codeAnswers[currentQIndex] || '',
-                        language: selectedLanguages[currentQIndex] || currentQ?.language || 'javascript',
-                        passedCount: execRes.passedCount,
-                        totalCount: execRes.totalCount,
-                        score: execRes.score,
-                        maxScore: execRes.maxScore,
-                        executionTime: execRes.executionTime,
-                        memoryUsed: execRes.memoryUsed,
-                        status: execRes.status,
-                        testResults: execRes.testResults
-                      });
-                      triggerAutoSave({
-                        questionIndex: currentQIndex,
-                        selectedOption: null,
-                        submittedCode: serializedCode
-                      });
-                    }}
-                  />
-                </div>
-              )}
+                  {/* 3. CODE EDITOR for Coding & Debugging Arenas */}
+                  {['coding', 'debugging'].includes(qType) && (
+                    <div className="space-y-4">
+                      {qType === 'debugging' && currentQ?.buggyCode && (
+                        <div className="space-y-1.5 p-3.5 bg-rose-50/70 dark:bg-rose-950/30 rounded-xl border border-rose-200 dark:border-rose-900/60 text-xs">
+                          <div className="flex items-center gap-1.5 text-rose-700 dark:text-rose-400 font-bold uppercase tracking-wider text-[11px]">
+                            <Bug className="w-3.5 h-3.5" /> Reference Flawed Code (Inspect the defect below):
+                          </div>
+                          <pre className="p-2.5 bg-slate-950 rounded-lg text-rose-300 font-mono text-[11px] overflow-x-auto border border-rose-900/40">
+                            {currentQ.buggyCode}
+                          </pre>
+                        </div>
+                      )}
 
-              {/* 4. SQL QUERY EDITOR for SQL Arena */}
-              {qType === 'sql' && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                      SQL Query Editor:
-                    </span>
-                    <span className="text-[11px] text-slate-400 font-mono">
-                      PostgreSQL syntax
-                    </span>
-                  </div>
-                  <CodeEditor
-                    language="sql"
-                    value={sqlAnswers[currentQIndex] || '-- Write your SQL query below:\n'}
-                    onChange={handleSqlChange}
-                    starterCode="-- Write your SQL query below:\n"
-                    height="240px"
-                  />
-                </div>
-              )}
-
-              {/* 5. NUMERICAL ANSWER INPUT (Direct Number / Decimal) */}
-              {qType === 'numerical' && (
-                <div className="space-y-3 p-4 bg-slate-50 dark:bg-navy-950 rounded-xl border border-slate-200 dark:border-navy-800">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Enter Your Numerical Value / Integer:
-                  </label>
-                  <input
-                    type="number"
-                    step="any"
-                    value={numericalAnswers[currentQIndex] !== undefined ? numericalAnswers[currentQIndex] : ''}
-                    onChange={(e) => handleNumericalChange(e.target.value)}
-                    placeholder="Type number (e.g. 42 or 68.57)..."
-                    className="w-full sm:w-80 py-2.5 px-3.5 text-sm font-mono font-bold rounded-lg border border-slate-300 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-electric-500"
-                  />
-                  <p className="text-[11px] text-slate-400">Use decimal numbers or integers. Round to 2 decimals if required.</p>
-                </div>
-              )}
-
-              {/* 6. MULTIPLE CORRECT ANSWERS (Checkboxes) */}
-              {qType === 'multiple_answers' && Array.isArray(currentQ?.options) && (
-                <div className="space-y-2.5 pt-2">
-                  <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
-                    Select all correct statements (Multiple answers may apply):
-                  </p>
-                  {currentQ.options.map((opt, optIndex) => {
-                    const selectedList = multiAnswers[currentQIndex] || [];
-                    const isSelected = selectedList.includes(optIndex);
-
-                    return (
-                      <label
-                        key={optIndex}
-                        onClick={() => handleToggleMultiOption(optIndex)}
-                        className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
-                          ? 'bg-indigo-50/70 border-indigo-600 text-indigo-950 dark:bg-indigo-950/40 dark:border-indigo-500 dark:text-indigo-200 ring-2 ring-indigo-500/20 shadow-xs'
-                          : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
-                          }`}
-                      >
-                        <input
-                          type="checkbox"
-                          name={`multi-q-${currentQIndex}-${optIndex}`}
-                          checked={isSelected}
-                          onChange={() => handleToggleMultiOption(optIndex)}
-                          className="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 cursor-pointer"
+                      <div className="space-y-2">
+                        <CodeEditor
+                          language={selectedLanguages[currentQIndex] || currentQ?.language || 'javascript'}
+                          value={codeAnswers[currentQIndex] || ''}
+                          onChange={handleCodeChange}
+                          onLanguageChange={(newLang) => {
+                            setSelectedLanguages((prev) => ({ ...prev, [currentQIndex]: newLang }));
+                          }}
+                          starterCode={currentQ?.starterCode || currentQ?.buggyCode || ''}
+                          height="380px"
                         />
-                        <span>{opt}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
+                      </div>
 
-              {/* 7. SINGLE CHOICE RADIO (MCQ, Logical Reasoning, Quantitative, Verbal, Output Prediction) */}
-              {['multiple_choice', 'logical_reasoning', 'quantitative_aptitude', 'verbal_ability', 'aptitude', 'output_prediction', 'technical'].includes(qType) &&
-                Array.isArray(currentQ?.options) && currentQ.options.length > 0 && (
-                  <div className="space-y-2.5 pt-2">
-                    {currentQ.options.map((opt, optIndex) => {
-                      const isSelected = selectedAnswers[currentQIndex] === optIndex;
+                      <CodeExecutionPanel
+                        testId={id}
+                        questionIndex={currentQIndex}
+                        sourceCode={codeAnswers[currentQIndex] || ''}
+                        language={selectedLanguages[currentQIndex] || currentQ?.language || 'javascript'}
+                        testCases={currentQ?.testCases || []}
+                        onSubmissionResult={(execRes) => {
+                          setCodeExecutionResults((prev) => ({
+                            ...prev,
+                            [currentQIndex]: execRes
+                          }));
+                          const serializedCode = JSON.stringify({
+                            sourceCode: codeAnswers[currentQIndex] || '',
+                            language: selectedLanguages[currentQIndex] || currentQ?.language || 'javascript',
+                            passedCount: execRes.passedCount,
+                            totalCount: execRes.totalCount,
+                            score: execRes.score,
+                            maxScore: execRes.maxScore,
+                            executionTime: execRes.executionTime,
+                            memoryUsed: execRes.memoryUsed,
+                            status: execRes.status,
+                            testResults: execRes.testResults
+                          });
+                          triggerAutoSave({
+                            questionIndex: currentQIndex,
+                            selectedOption: null,
+                            submittedCode: serializedCode
+                          });
+                        }}
+                      />
+                    </div>
+                  )}
+
+                  {/* 4. SQL QUERY EDITOR for SQL Arena */}
+                  {qType === 'sql' && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          SQL Query Editor:
+                        </span>
+                        <span className="text-[11px] text-slate-400 font-mono">
+                          PostgreSQL syntax
+                        </span>
+                      </div>
+                      <CodeEditor
+                        language="sql"
+                        value={sqlAnswers[currentQIndex] || '-- Write your SQL query below:\n'}
+                        onChange={handleSqlChange}
+                        starterCode="-- Write your SQL query below:\n"
+                        height="240px"
+                      />
+                    </div>
+                  )}
+
+                  {/* 5. NUMERICAL ANSWER INPUT */}
+                  {qType === 'numerical' && (
+                    <div className="space-y-3 p-4 bg-[#F0F7FF] dark:bg-navy-950 rounded-xl border border-[#BFDBFE] dark:border-navy-800">
+                      <label className="block text-xs font-semibold text-[#1E3A8A] dark:text-slate-300">
+                        Enter Your Numerical Value / Integer:
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        value={numericalAnswers[currentQIndex] !== undefined ? numericalAnswers[currentQIndex] : ''}
+                        onChange={(e) => handleNumericalChange(e.target.value)}
+                        placeholder="Type number (e.g. 42 or 68.57)..."
+                        className="w-full sm:w-80 py-2.5 px-3.5 text-sm font-mono font-bold rounded-lg border border-[#93C5FD] dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      />
+                      <p className="text-[11px] text-slate-500">Use decimal numbers or integers. Round to 2 decimals if required.</p>
+                    </div>
+                  )}
+
+                  {/* 6. MULTIPLE CORRECT ANSWERS (Checkboxes - Light Blue highlight when selected) */}
+                  {qType === 'multiple_answers' && Array.isArray(currentQ?.options) && (
+                    <div className="space-y-2.5 pt-2">
+                      <p className="text-xs font-semibold text-[#2563EB] dark:text-electric-400">
+                        Select all correct statements (Multiple answers may apply):
+                      </p>
+                      {currentQ.options.map((opt, optIndex) => {
+                        const selectedList = multiAnswers[currentQIndex] || [];
+                        const isSelected = selectedList.includes(optIndex);
+
+                        return (
+                          <label
+                            key={optIndex}
+                            onClick={() => handleToggleMultiOption(optIndex)}
+                            className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
+                              ? 'bg-[#DBEAFE] border-[#2563EB] text-[#1E3A8A] dark:bg-electric-950/60 dark:border-electric-500 dark:text-electric-100 ring-2 ring-[#2563EB]/20 shadow-xs'
+                              : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-[#F8FBFF] hover:border-[#93C5FD] dark:hover:bg-navy-800'
+                              }`}
+                          >
+                            <input
+                              type="checkbox"
+                              name={`multi-q-${currentQIndex}-${optIndex}`}
+                              checked={isSelected}
+                              onChange={() => handleToggleMultiOption(optIndex)}
+                              className="w-4 h-4 text-[#2563EB] rounded focus:ring-[#2563EB] cursor-pointer"
+                            />
+                            <span>{opt}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* 7. SINGLE CHOICE RADIO (Light Blue highlight when selected) */}
+                  {['multiple_choice', 'logical_reasoning', 'quantitative_aptitude', 'verbal_ability', 'aptitude', 'output_prediction', 'technical'].includes(qType) &&
+                    Array.isArray(currentQ?.options) && currentQ.options.length > 0 && (
+                      <div className="space-y-3 pt-1">
+                        {currentQ.options.map((opt, optIndex) => {
+                          const isSelected = selectedAnswers[currentQIndex] === optIndex;
+                          return (
+                            <label
+                              key={optIndex}
+                              onClick={() => handleSelectOption(optIndex)}
+                              className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
+                                ? 'bg-[#DBEAFE] border-[#2563EB] text-[#1E3A8A] dark:bg-electric-950/60 dark:border-electric-500 dark:text-electric-100 ring-2 ring-[#2563EB]/20 shadow-xs'
+                                : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-[#F8FBFF] hover:border-[#93C5FD] dark:hover:bg-navy-800'
+                                }`}
+                            >
+                              <input
+                                type="radio"
+                                name={`q-${currentQIndex}`}
+                                checked={isSelected}
+                                onChange={() => handleSelectOption(optIndex)}
+                                className="w-4 h-4 text-[#2563EB] focus:ring-[#2563EB] cursor-pointer"
+                              />
+                              <span>{opt}</span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    )}
+                </CardBody>
+
+                <CardFooter className="bg-[#F8FBFF] dark:bg-navy-900 border-t border-[#E2E8F0] dark:border-navy-800 flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={currentQIndex === 0}
+                      onClick={() => setCurrentQIndex((prev) => Math.max(0, prev - 1))}
+                      icon={ArrowLeft}
+                    >
+                      Previous
+                    </Button>
+
+                    <Button
+                      variant={isCurrentMarked ? 'warning' : 'outline'}
+                      size="sm"
+                      onClick={handleToggleMarkForReview}
+                      className="text-xs flex items-center gap-1.5"
+                    >
+                      <Bookmark className="w-3.5 h-3.5" />
+                      <span>{isCurrentMarked ? 'Marked for Review' : 'Mark for Review'}</span>
+                    </Button>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {currentQIndex === totalQ - 1 ? (
+                      <Button
+                        variant="success"
+                        size="sm"
+                        onClick={() => setIsConfirmModalOpen(true)}
+                        className="font-bold"
+                      >
+                        Submit Test
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => setCurrentQIndex((prev) => Math.min(totalQ - 1, prev + 1))}
+                      >
+                        <span>Next Question</span>
+                        <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                      </Button>
+                    )}
+                  </div>
+                </CardFooter>
+              </Card>
+            </div>
+
+            {/* Right Column: Question Navigation Panel */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
+              <Card className="bg-white dark:bg-navy-900 border border-[#BFDBFE] dark:border-navy-800 shadow-md rounded-2xl overflow-hidden">
+                <CardHeader className="bg-[#EFF6FF] dark:bg-navy-850 border-b border-[#BFDBFE] dark:border-navy-800 px-5 py-3.5 flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#1E3A8A] dark:text-white">
+                      Question Navigation
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Jump to any question directly
+                    </p>
+                  </div>
+                  <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-full bg-white dark:bg-navy-900 text-[#2563EB] border border-[#BFDBFE] dark:border-navy-700">
+                    {totalAnsweredCount}/{totalQ}
+                  </span>
+                </CardHeader>
+
+                <CardBody className="p-5 space-y-5">
+                  {/* Status Legend */}
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded bg-emerald-500 inline-block flex-shrink-0" />
+                      <span>Answered ({totalAnsweredCount})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded bg-slate-200 dark:bg-navy-700 inline-block flex-shrink-0" />
+                      <span>Unanswered ({totalQ - totalAnsweredCount})</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded bg-[#2563EB] ring-2 ring-[#93C5FD] inline-block flex-shrink-0" />
+                      <span>Current</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="w-3.5 h-3.5 rounded bg-amber-400 inline-block flex-shrink-0" />
+                      <span>Marked ({markedForReview.size})</span>
+                    </div>
+                  </div>
+
+                  {/* Question Grid */}
+                  <div className="grid grid-cols-5 gap-2">
+                    {test.questions.map((_, idx) => {
+                      const isAnswered = isQuestionAnswered(idx);
+                      const isMarked = markedForReview.has(idx);
+                      const isCurrent = currentQIndex === idx;
+
+                      let btnClass =
+                        'bg-slate-200 text-slate-700 hover:bg-slate-300 dark:bg-navy-800 dark:text-slate-300 dark:hover:bg-navy-700';
+
+                      if (isCurrent) {
+                        btnClass =
+                          'bg-[#2563EB] text-white ring-2 ring-[#93C5FD] shadow-xs';
+                      } else if (isMarked && !isAnswered) {
+                        btnClass =
+                          'bg-amber-100 text-amber-900 border border-amber-400 hover:bg-amber-200 dark:bg-amber-950/70 dark:text-amber-300';
+                      } else if (isAnswered) {
+                        btnClass =
+                          'bg-emerald-500 text-white hover:bg-emerald-600 shadow-2xs';
+                      }
+
                       return (
-                        <label
-                          key={optIndex}
-                          onClick={() => handleSelectOption(optIndex)}
-                          className={`flex items-center gap-3.5 p-4 rounded-xl border text-sm font-medium cursor-pointer transition-all ${isSelected
-                            ? 'bg-electric-50/70 border-electric-600 text-electric-950 dark:bg-electric-950/40 dark:border-electric-500 dark:text-electric-200 ring-2 ring-electric-500/20 shadow-xs'
-                            : 'bg-white dark:bg-navy-850 border-slate-200 dark:border-navy-750 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-navy-800'
-                            }`}
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setCurrentQIndex(idx)}
+                          title={`Question ${idx + 1}${isAnswered ? ' (Answered)' : ' (Unanswered)'}${isMarked ? ' • Marked' : ''}`}
+                          className={`relative h-9 rounded-lg text-xs font-mono font-bold flex items-center justify-center transition-all ${btnClass}`}
                         >
-                          <input
-                            type="radio"
-                            name={`q-${currentQIndex}`}
-                            checked={isSelected}
-                            onChange={() => handleSelectOption(optIndex)}
-                            className="w-4 h-4 text-electric-600 focus:ring-electric-500 cursor-pointer"
-                          />
-                          <span>{opt}</span>
-                        </label>
+                          {idx + 1}
+                          {isMarked && !isCurrent && (
+                            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-amber-400 border border-white dark:border-navy-900" />
+                          )}
+                        </button>
                       );
                     })}
                   </div>
-                )}
-            </CardBody>
 
-            <CardFooter className="flex flex-wrap items-center justify-between gap-3 py-3.5">
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={currentQIndex === 0}
-                  onClick={() => setCurrentQIndex((prev) => Math.max(0, prev - 1))}
-                  icon={ArrowLeft}
-                >
-                  Previous
-                </Button>
-
-                {/* Mark for Review Button */}
-                <Button
-                  variant={isCurrentMarked ? 'warning' : 'outline'}
-                  size="sm"
-                  onClick={handleToggleMarkForReview}
-                  className="text-xs flex items-center gap-1.5"
-                >
-                  <Bookmark className="w-3.5 h-3.5" />
-                  <span>{isCurrentMarked ? 'Marked for Review' : 'Mark for Review'}</span>
-                </Button>
-              </div>
-
-              {/* Question Navigation Palette */}
-              <div className="flex gap-1.5 overflow-x-auto max-w-[200px] sm:max-w-xs px-2 py-1">
-                {test.questions.map((_, idx) => {
-                  const isAnswered = isQuestionAnswered(idx);
-                  const isMarked = markedForReview.has(idx);
-
-                  let btnClass = 'bg-slate-100 text-slate-600 dark:bg-navy-800 dark:text-slate-400';
-                  if (currentQIndex === idx) {
-                    btnClass = 'bg-electric-600 text-white shadow-xs ring-2 ring-electric-500/30';
-                  } else if (isMarked && isAnswered) {
-                    btnClass = 'bg-purple-100 text-purple-900 border border-purple-400 dark:bg-purple-950/80 dark:text-purple-300';
-                  } else if (isMarked) {
-                    btnClass = 'bg-amber-100 text-amber-900 border border-amber-400 dark:bg-amber-950/80 dark:text-amber-300';
-                  } else if (isAnswered) {
-                    btnClass = 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300';
-                  }
-
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setCurrentQIndex(idx)}
-                      className={`w-7 h-7 rounded-lg text-xs font-mono font-bold flex items-center justify-center transition-all ${btnClass}`}
+                  {/* Prominent Submit Test CTA */}
+                  <div className="pt-3 border-t border-[#E2E8F0] dark:border-navy-800 space-y-2">
+                    <Button
+                      variant="success"
+                      className="w-full py-2.5 font-bold shadow-sm"
+                      onClick={() => setIsConfirmModalOpen(true)}
                     >
-                      {idx + 1}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={currentQIndex === totalQ - 1}
-                onClick={() => setCurrentQIndex((prev) => Math.min(totalQ - 1, prev + 1))}
-              >
-                <span>Next</span>
-                <ArrowRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </CardFooter>
-          </Card>
+                      Submit Test
+                    </Button>
+                    <p className="text-[11px] text-center text-slate-400">
+                      Answers are auto-saved as you progress.
+                    </p>
+                  </div>
+                </CardBody>
+              </Card>
+            </aside>
+          </div>
         </main>
       </div>
+
+      {fullscreenWarningModal}
 
       {/* Confirmation Modal */}
       <Modal
