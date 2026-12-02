@@ -1,5 +1,6 @@
 const supabase = require('../config/supabaseClient');
 const judge0Service = require('../services/judge0Service');
+const { calculateCodingMarks, computeAttemptTimer } = require('../utils/scoring');
 
 const logCodeActivity = async ({ userId, action, entityType, entityId, metadata }) => {
   try {
@@ -49,8 +50,8 @@ const verifyStudentSubmitAccess = async (studentId, testId, durationMinutes) => 
     .maybeSingle();
 
   if (attempt && attempt.started_at) {
-    const expiresAtMs = new Date(attempt.started_at).getTime() + (Number(durationMinutes) || 30) * 60 * 1000;
-    if (Date.now() > expiresAtMs + TIMER_GRACE_MS) {
+    const timer = computeAttemptTimer(attempt, durationMinutes);
+    if (timer.isExpired) {
       return { allowed: false, status: 403, message: 'Server-side exam timer has expired.' };
     }
   } else if (!attempt) {
@@ -402,7 +403,7 @@ const submitCode = async (req, res, next) => {
     // 5. Calculate marks based on passed test cases
     const passedCount = evalResult.passedCount;
     const totalCount = evalResult.totalCount;
-    const earnedMarks = totalCount > 0 ? Math.round((passedCount / totalCount) * questionMarks * 100) / 100 : 0;
+    const earnedMarks = calculateCodingMarks(passedCount, totalCount, questionMarks);
     const isCorrect = evalResult.passed;
 
     // Structured metadata to persist in submitted_code column
