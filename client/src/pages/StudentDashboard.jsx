@@ -339,7 +339,7 @@ const StudentDashboard = () => {
                       <Badge variant="primary">Verified Record</Badge>
                     </CardHeader>
                     <CardBody className="p-4 sm:p-5">
-                      <StudentScoreTrajectory />
+                      <StudentScoreTrajectory submissions={dashboardData?.recentSubmissions || []} />
                     </CardBody>
                   </Card>
                 </div>

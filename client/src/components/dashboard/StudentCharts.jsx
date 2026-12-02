@@ -26,13 +26,17 @@ export const StudentScoreTrajectory = ({ submissions = [] }) => {
   const chartData = submissions
     .slice()
     .reverse()
-    .map((sub, idx) => ({
-      name: sub.test?.title?.slice(0, 14) || `Test ${idx + 1}`,
-      percentage: Math.round((sub.score / (sub.totalMarks || 1)) * 100),
-      score: sub.score,
-      total: sub.totalMarks,
-      passed: sub.passed
-    }));
+    .map((sub, idx) => {
+      const total = Number(sub.totalMarks || sub.total_marks) || 1;
+      const score = Number(sub.score) || 0;
+      return {
+        name: (sub.test?.title || sub.testTitle || `Test ${idx + 1}`).slice(0, 14),
+        percentage: Math.round((score / total) * 100),
+        score,
+        total,
+        passed: sub.passed
+      };
+    });
 
   return (
     <Card>
