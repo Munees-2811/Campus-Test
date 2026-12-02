@@ -104,6 +104,7 @@ const formatResult = (r) => ({
   totalMarks: r.total_marks,
   passed: r.passed,
   timeTakenSeconds: r.time_taken_seconds,
+  tabSwitches: r.tab_switches ?? 0,
   createdAt: r.created_at,
 });
 
@@ -944,7 +945,8 @@ const deleteTest = async (req, res, next) => {
 
 const submitTest = async (req, res, next) => {
   try {
-    const { answers, timeTakenSeconds } = req.body;
+    const { answers, timeTakenSeconds, tabSwitchCount } = req.body;
+    const sanitizedTabSwitches = Math.max(0, parseInt(tabSwitchCount, 10) || 0);
     const studentId = req.user.id;
     const testId = req.params.id;
 
@@ -984,8 +986,14 @@ const submitTest = async (req, res, next) => {
     let totalScore = 0;
 
     const evaluatedAnswers = (answers || []).map((a) => {
-      // Find question by originalIndex if present, otherwise questionIndex
-      const qIdx = a.originalIndex !== undefined ? a.originalIndex : a.questionIndex;
+      // Resolve question by real id if provided, otherwise originalIndex or questionIndex
+      let qIdx = a.originalIndex !== undefined ? a.originalIndex : a.questionIndex;
+      if (a.questionId !== undefined && a.questionId !== null) {
+        const matchedIdx = questions.findIndex(
+          (q) => q && (q.id === a.questionId || q._id === a.questionId)
+        );
+        if (matchedIdx !== -1) qIdx = matchedIdx;
+      }
       const question = questions[qIdx];
       let marksAwarded = 0;
 
@@ -1136,6 +1144,7 @@ const submitTest = async (req, res, next) => {
           total_marks: test.total_marks,
           passed,
           time_taken_seconds: timeTakenSeconds || 0,
+          tab_switches: sanitizedTabSwitches,
           created_at: new Date().toISOString()
         })
         .eq('id', existing.id)
@@ -1155,6 +1164,7 @@ const submitTest = async (req, res, next) => {
           total_marks: test.total_marks,
           passed,
           time_taken_seconds: timeTakenSeconds || 0,
+          tab_switches: sanitizedTabSwitches,
         })
         .select()
         .single();
@@ -1324,6 +1334,7 @@ const getTestResultsAdmin = async (req, res, next) => {
         totalMarks: r.total_marks,
         passed: r.passed,
         timeTakenSeconds: r.time_taken_seconds,
+        tabSwitches: r.tab_switches ?? 0,
         createdAt: r.created_at,
         student: r.profiles ? { _id: r.profiles.id, name: r.profiles.name, email: r.profiles.email } : null
       }))

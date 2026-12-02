@@ -83,7 +83,18 @@ const TakeTest = () => {
         if (data.previousResult) {
           setSubmissionResult(data.previousResult);
         } else {
-          setTest(data.test);
+          // Randomize question order per student session while preserving each question's real id & originalIndex
+          const rawQuestions = (data.test.questions || []).map((q, idx) => ({
+            ...q,
+            id: q.id ?? q._id ?? idx,
+            originalIndex: q.originalIndex !== undefined ? q.originalIndex : idx
+          }));
+          for (let i = rawQuestions.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [rawQuestions[i], rawQuestions[j]] = [rawQuestions[j], rawQuestions[i]];
+          }
+          const randomizedTest = { ...data.test, questions: rawQuestions };
+          setTest(randomizedTest);
           let serverRemaining = data.attempt?.remainingSeconds;
 
           // Start or resume attempt in Supabase
@@ -114,9 +125,13 @@ const TakeTest = () => {
 
           if (data.attempt?.savedAnswers) {
             data.attempt.savedAnswers.forEach((sa) => {
-              const qIdx = sa.question_index;
-              const qObj = data.test.questions[qIdx];
-              const qType = qObj?.type || 'multiple_choice';
+              const matchedIdx = rawQuestions.findIndex(
+                (q) => q.originalIndex === sa.question_index || q.id === sa.question_index
+              );
+              const qIdx = matchedIdx !== -1 ? matchedIdx : sa.question_index;
+              const qObj = rawQuestions[qIdx];
+              if (!qObj) return;
+              const qType = qObj.type || 'multiple_choice';
 
               if (qType === 'multiple_answers' && sa.submitted_code) {
                 try {
@@ -150,7 +165,7 @@ const TakeTest = () => {
           }
 
           // Set default templates for unfilled items
-          (data.test.questions || []).forEach((q, idx) => {
+          rawQuestions.forEach((q, idx) => {
             if (q.type === 'coding' && q.starterCode && !initialCode[idx]) {
               if (typeof q.starterCode === 'object') {
                 const lang = selectedLanguages[idx] || q.language || 'javascript';
@@ -208,8 +223,13 @@ const TakeTest = () => {
 
     const handleVisibilityChange = () => {
       if (document.hidden) {
-        setTabSwitchCount((c) => c + 1);
-        setMonitoringAlert('Tab switch detected and logged for exam integrity monitoring.');
+        setTabSwitchCount((c) => {
+          const next = c + 1;
+          setMonitoringAlert(
+            `Warning: Tab switch or window minimize detected (#${next}). This activity is recorded.`
+          );
+          return next;
+        });
         testService
           .recordMonitoringEvent(id, {
             eventType: 'tab_switch',
@@ -448,6 +468,7 @@ const TakeTest = () => {
 
         return {
           questionIndex: idx,
+          questionId: q.id ?? q._id ?? null,
           originalIndex: q.originalIndex !== undefined ? q.originalIndex : idx,
           selectedOption: selOption,
           selectedOptions: selOptions,
@@ -459,7 +480,8 @@ const TakeTest = () => {
 
       const res = await testService.submitTest(id, {
         answers: formattedAnswers,
-        timeTakenSeconds: Math.max(0, totalTimeSpent)
+        timeTakenSeconds: Math.max(0, totalTimeSpent),
+        tabSwitchCount
       });
 
       setSubmissionResult(res.result);
@@ -644,6 +666,19 @@ const TakeTest = () => {
   if (isCodingProblem) {
     return (
       <>
+        {monitoringAlert && (
+          <div className="fixed top-16 right-4 z-50 max-w-md bg-amber-950/95 border border-amber-600 text-amber-200 px-4 py-2.5 rounded-lg shadow-lg text-xs flex items-center gap-3">
+            <ShieldAlert className="w-4 h-4 text-amber-400 flex-shrink-0" />
+            <span className="font-medium">{monitoringAlert}</span>
+            <button
+              type="button"
+              onClick={() => setMonitoringAlert('')}
+              className="text-amber-300 hover:text-white font-bold ml-1"
+            >
+              ×
+            </button>
+          </div>
+        )}
         <CodingArenaView
           test={test}
           currentQIndex={currentQIndex}

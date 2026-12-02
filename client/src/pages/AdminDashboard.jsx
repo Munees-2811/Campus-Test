@@ -533,6 +533,7 @@ const AdminDashboard = () => {
                           <th className="py-2.5 px-4">Assessment</th>
                           <th className="py-2.5 px-4">Score</th>
                           <th className="py-2.5 px-4">Outcome</th>
+                          <th className="py-2.5 px-4">Warnings</th>
                           <th className="py-2.5 px-4">Date</th>
                         </tr>
                       </thead>
@@ -554,6 +555,11 @@ const AdminDashboard = () => {
                               ) : (
                                 <Badge variant="danger">Failed</Badge>
                               )}
+                            </td>
+                            <td className="py-3 px-4">
+                              <Badge variant={(sub.tabSwitches || 0) > 0 ? 'warning' : 'secondary'}>
+                                {sub.tabSwitches || 0} tab {(sub.tabSwitches || 0) === 1 ? 'switch' : 'switches'}
+                              </Badge>
                             </td>
                             <td className="py-3 px-4 text-slate-400 text-[11px]">
                               {new Date(sub.createdAt).toLocaleDateString()}
@@ -772,6 +778,7 @@ const AdminDashboard = () => {
                     <th className="py-2 px-3">Student</th>
                     <th className="py-2 px-3">Score</th>
                     <th className="py-2 px-3">Status</th>
+                    <th className="py-2 px-3">Warnings</th>
                     <th className="py-2 px-3">Date</th>
                   </tr>
                 </thead>
@@ -790,6 +797,11 @@ const AdminDashboard = () => {
                       <td className="py-2.5 px-3">
                         <Badge variant={r.passed ? 'success' : 'danger'}>
                           {r.passed ? 'Passed' : 'Failed'}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge variant={(r.tabSwitches || 0) > 0 ? 'warning' : 'secondary'}>
+                          {r.tabSwitches || 0} tab {(r.tabSwitches || 0) === 1 ? 'switch' : 'switches'}
                         </Badge>
                       </td>
                       <td className="py-2.5 px-3 text-slate-400 text-[11px]">

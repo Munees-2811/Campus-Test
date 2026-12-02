@@ -134,6 +134,7 @@ const getAdminDashboard = async (req, res, next) => {
       totalMarks: r.total_marks,
       passed: r.passed,
       timeTakenSeconds: r.time_taken_seconds,
+      tabSwitches: r.tab_switches ?? 0,
       createdAt: r.created_at,
       student: r.profiles ? { name: r.profiles.name, email: r.profiles.email } : { name: 'Unknown' },
       test: r.tests ? { title: r.tests.title, category: r.tests.category } : { title: 'Assessment' }
