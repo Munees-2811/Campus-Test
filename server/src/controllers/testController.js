@@ -1344,6 +1344,145 @@ const getTestResultsAdmin = async (req, res, next) => {
   }
 };
 
+// ─── recordHeartbeat (Student Live Status & Progress) ─────────────────────────
+
+const recordHeartbeat = async (req, res, next) => {
+  try {
+    const studentId = req.user.id;
+    const testId = req.params.id;
+    const { progress = {}, timeLeft, violationCount, status = 'ACTIVE' } = req.body;
+
+    const nowIso = new Date().toISOString();
+    const answeredCount = Math.max(0, parseInt(progress.answeredCount, 10) || 0);
+    const totalQuestions = Math.max(0, parseInt(progress.totalQuestions, 10) || 0);
+    const parsedTimeLeft = timeLeft !== undefined && timeLeft !== null ? Math.max(0, parseInt(timeLeft, 10) || 0) : null;
+    const parsedViolations = Math.max(0, parseInt(violationCount, 10) || 0);
+    const liveStatus = String(status || 'ACTIVE').slice(0, 20).toUpperCase();
+
+    const { data: existingAttempt } = await supabase
+      .from('attempts')
+      .select('id, status')
+      .eq('test_id', testId)
+      .eq('student_id', studentId)
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const updateFields = {
+      last_seen_at: nowIso,
+      answered_count: answeredCount,
+      total_questions: totalQuestions,
+      violation_count: parsedViolations,
+      live_status: liveStatus
+    };
+    if (parsedTimeLeft !== null) {
+      updateFields.time_left = parsedTimeLeft;
+    }
+
+    if (existingAttempt?.id) {
+      const { error: updateErr } = await supabase
+        .from('attempts')
+        .update(updateFields)
+        .eq('id', existingAttempt.id);
+
+      if (updateErr) return next(new Error(updateErr.message));
+    } else {
+      const { error: insertErr } = await supabase
+        .from('attempts')
+        .insert({
+          test_id: testId,
+          student_id: studentId,
+          started_at: nowIso,
+          status: liveStatus === 'SUBMITTED' ? 'submitted' : 'in_progress',
+          ...updateFields
+        });
+
+      if (insertErr) return next(new Error(insertErr.message));
+    }
+
+    return res.json({ success: true, lastSeenAt: nowIso });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ─── getLiveMonitor (Admin Real-Time Test Monitor) ──────────────────────────
+
+const getLiveMonitor = async (req, res, next) => {
+  try {
+    const testId = req.params.id;
+    const { data: testRow } = await supabase
+      .from('tests')
+      .select('id, title, duration_minutes, questions')
+      .eq('id', testId)
+      .single();
+
+    if (!testRow) {
+      return res.status(404).json({ success: false, message: 'Assessment not found.' });
+    }
+
+    const { data: attempts, error } = await supabase
+      .from('attempts')
+      .select('*, profiles!student_id(id, name, email)')
+      .eq('test_id', testId)
+      .order('last_seen_at', { ascending: false, nullsFirst: false });
+
+    if (error) return next(new Error(error.message));
+
+    const defaultTotalQ = Array.isArray(testRow.questions) ? testRow.questions.length : 0;
+    const seenStudents = new Set();
+    const nowMs = Date.now();
+    const ONLINE_WINDOW_MS = 20 * 1000;
+
+    const students = [];
+    for (const att of attempts || []) {
+      if (seenStudents.has(att.student_id)) continue;
+      seenStudents.add(att.student_id);
+
+      const lastSeenMs = att.last_seen_at ? new Date(att.last_seen_at).getTime() : 0;
+      const isOnline =
+        att.status === 'in_progress' &&
+        att.live_status !== 'SUBMITTED' &&
+        lastSeenMs > 0 &&
+        nowMs - lastSeenMs <= ONLINE_WINDOW_MS;
+
+      const totalQuestions = att.total_questions || defaultTotalQ;
+      const answeredCount = att.answered_count || 0;
+      const progressPercent =
+        totalQuestions > 0 ? Math.min(100, Math.round((answeredCount / totalQuestions) * 100)) : 0;
+
+      students.push({
+        attemptId: att.id,
+        student: att.profiles
+          ? { id: att.profiles.id, name: att.profiles.name, email: att.profiles.email }
+          : { id: att.student_id, name: 'Unknown Student', email: '' },
+        connectionStatus: isOnline ? 'ONLINE' : 'OFFLINE',
+        status: att.live_status || (att.status === 'submitted' ? 'SUBMITTED' : 'ACTIVE'),
+        answeredCount,
+        totalQuestions,
+        progressPercent,
+        timeLeft: att.time_left,
+        violationCount: att.violation_count || 0,
+        lastSeenAt: att.last_seen_at || att.started_at
+      });
+    }
+
+    return res.json({
+      success: true,
+      test: {
+        id: testRow.id,
+        title: testRow.title,
+        durationMinutes: testRow.duration_minutes
+      },
+      count: students.length,
+      onlineCount: students.filter((s) => s.connectionStatus === 'ONLINE').length,
+      students
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getTests,
   getTestById,
@@ -1355,4 +1494,6 @@ module.exports = {
   submitTest,
   getMyResults,
   getTestResultsAdmin,
+  recordHeartbeat,
+  getLiveMonitor,
 };

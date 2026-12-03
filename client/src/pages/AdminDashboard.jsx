@@ -599,7 +599,7 @@ const AdminDashboard = () => {
           {activeTab === 'schedules' && <ScheduleManagementView />}
 
           {/* 8. LIVE MONITORING */}
-          {activeTab === 'monitoring' && <LiveMonitoringView />}
+          {activeTab === 'monitoring' && <LiveMonitoringView tests={tests} />}
 
           {/* 9. RESULTS */}
           {activeTab === 'results' && <ResultsView />}

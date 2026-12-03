@@ -100,6 +100,12 @@ const TakeTest = () => {
   const attemptIdRef = useRef(null);
   const isSubmittingRef = useRef(false);
   const handleSubmitTestRef = useRef(null);
+  const latestHeartbeatStateRef = useRef({
+    timeLeft: 0,
+    answeredCount: 0,
+    totalQuestions: 0,
+    violationCount: 0
+  });
   const [hasEnteredExam, setHasEnteredExam] = useState(false);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
   const [fullscreenExitCount, setFullscreenExitCount] = useState(0);
@@ -264,14 +270,17 @@ const TakeTest = () => {
           setMonitoringAlert(
             `Warning: Tab switch or window minimize detected (#${next}). This activity is recorded.`
           );
+          const snap = latestHeartbeatStateRef.current;
+          testService
+            .sendHeartbeat(id, {
+              progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
+              timeLeft: snap.timeLeft,
+              violationCount: next + fullscreenExitCountRef.current,
+              status: 'ACTIVE'
+            })
+            .catch(() => { });
           return next;
         });
-        testService
-          .recordMonitoringEvent(id, {
-            eventType: 'tab_switch',
-            attemptId: attemptIdRef.current
-          })
-          .catch(() => { });
       }
     };
 
@@ -282,12 +291,13 @@ const TakeTest = () => {
       if (wasFullscreen && !nowFs && !isSubmittingRef.current) {
         setFullscreenExitCount((prev) => {
           const next = prev + 1;
-
+          const snap = latestHeartbeatStateRef.current;
           testService
-            .recordMonitoringEvent(id, {
-              eventType: 'fullscreen_exit',
-              attemptId: attemptIdRef.current,
-              details: `Exit #${next} of ${MAX_FULLSCREEN_EXITS}`
+            .sendHeartbeat(id, {
+              progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
+              timeLeft: snap.timeLeft,
+              violationCount: tabSwitchCountRef.current + next,
+              status: 'ACTIVE'
             })
             .catch(() => { });
 
@@ -310,12 +320,6 @@ const TakeTest = () => {
       } else if (!wasFullscreen && nowFs) {
         setIsFullscreenWarningOpen(false);
         setFullscreenError('');
-        testService
-          .recordMonitoringEvent(id, {
-            eventType: 'fullscreen_enter',
-            attemptId: attemptIdRef.current
-          })
-          .catch(() => { });
       }
 
       wasFullscreen = nowFs;
@@ -335,6 +339,56 @@ const TakeTest = () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       fsEvents.forEach((evt) => document.removeEventListener(evt, handleFullscreenChange));
     };
+  }, [id, test, hasEnteredExam, submissionResult]);
+
+  // Keep refs synced for 10s heartbeat & immediate violation updates without restarting intervals
+  const tabSwitchCountRef = useRef(0);
+  const fullscreenExitCountRef = useRef(0);
+  tabSwitchCountRef.current = tabSwitchCount;
+  fullscreenExitCountRef.current = fullscreenExitCount;
+
+  useEffect(() => {
+    const questions = test?.questions || [];
+    const answered = questions.reduce((count, _, idx) => {
+      const q = questions[idx];
+      const t = q?.type || 'multiple_choice';
+      let isAns = false;
+      if (t === 'multiple_answers') isAns = Array.isArray(multiAnswers[idx]) && multiAnswers[idx].length > 0;
+      else if (t === 'numerical') isAns = numericalAnswers[idx] !== undefined && numericalAnswers[idx] !== '';
+      else if (t === 'sql') isAns = Boolean(sqlAnswers[idx] && sqlAnswers[idx].trim() && sqlAnswers[idx].trim() !== '-- Write your SQL query below:');
+      else if (['coding', 'debugging'].includes(t)) isAns = Boolean((codeAnswers[idx] && codeAnswers[idx].trim().length > 10) || codeExecutionResults[idx]);
+      else isAns = selectedAnswers[idx] !== undefined && selectedAnswers[idx] !== null;
+      return isAns ? count + 1 : count;
+    }, 0);
+
+    latestHeartbeatStateRef.current = {
+      timeLeft,
+      answeredCount: answered,
+      totalQuestions: questions.length,
+      violationCount: tabSwitchCount + fullscreenExitCount
+    };
+  }, [test, timeLeft, selectedAnswers, multiAnswers, numericalAnswers, codeAnswers, codeExecutionResults, sqlAnswers, tabSwitchCount, fullscreenExitCount]);
+
+  // Send live heartbeat every 10s while exam is active
+  useEffect(() => {
+    if (!test || !hasEnteredExam || submissionResult) return;
+
+    const sendPulse = () => {
+      if (isSubmittingRef.current) return;
+      const snap = latestHeartbeatStateRef.current;
+      testService
+        .sendHeartbeat(id, {
+          progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
+          timeLeft: snap.timeLeft,
+          violationCount: snap.violationCount,
+          status: 'ACTIVE'
+        })
+        .catch(() => { });
+    };
+
+    sendPulse();
+    const hbInterval = setInterval(sendPulse, 10000);
+    return () => clearInterval(hbInterval);
   }, [id, test, hasEnteredExam, submissionResult]);
 
   // Cleanly exit fullscreen if component unmounts while still in fullscreen
@@ -574,6 +628,16 @@ const TakeTest = () => {
         timeTakenSeconds: Math.max(0, totalTimeSpent),
         tabSwitchCount
       });
+
+      const snap = latestHeartbeatStateRef.current;
+      testService
+        .sendHeartbeat(id, {
+          progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
+          timeLeft: 0,
+          violationCount: tabSwitchCount + fullscreenExitCount,
+          status: 'SUBMITTED'
+        })
+        .catch(() => { });
 
       await exitAppFullscreen();
       setSubmissionResult(res.result);

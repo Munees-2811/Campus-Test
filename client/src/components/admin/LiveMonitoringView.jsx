@@ -4,6 +4,7 @@ import Button from '../common/Button';
 import Badge from '../common/Badge';
 import Loader from '../common/Loader';
 import adminService from '../../services/adminService';
+import testService from '../../services/testService';
 import {
   Activity,
   Radio,
@@ -18,7 +19,8 @@ import {
   ShieldAlert
 } from 'lucide-react';
 
-const LiveMonitoringView = () => {
+const LiveMonitoringView = ({ tests = [] }) => {
+  const [selectedTestId, setSelectedTestId] = useState('');
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -26,11 +28,25 @@ const LiveMonitoringView = () => {
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
 
-  const fetchLiveSessions = async () => {
+  // Default to first test when tests load
+  useEffect(() => {
+    if (!selectedTestId && tests.length > 0) {
+      setSelectedTestId(tests[0]._id || tests[0].id);
+    }
+  }, [tests, selectedTestId]);
+
+  const fetchLiveSessions = async (showSpinner = false) => {
     try {
+      if (showSpinner) setLoading(true);
       setError('');
-      const res = await adminService.getLiveMonitoring();
-      setSessions(res.activeSessions || []);
+
+      if (selectedTestId) {
+        const res = await testService.getLiveMonitor(selectedTestId);
+        setSessions(res.students || []);
+      } else {
+        const res = await adminService.getLiveMonitoring();
+        setSessions(res.activeSessions || []);
+      }
     } catch (err) {
       setError(err.message || 'Failed to fetch live monitoring feed.');
     } finally {
@@ -39,17 +55,17 @@ const LiveMonitoringView = () => {
   };
 
   useEffect(() => {
-    fetchLiveSessions();
-  }, []);
+    fetchLiveSessions(true);
+  }, [selectedTestId]);
 
-  // Auto-refresh interval (10 seconds)
+  // Silent 5-second background polling without UI flicker
   useEffect(() => {
     if (!autoRefresh) return;
     const interval = setInterval(() => {
-      fetchLiveSessions();
-    }, 10000);
+      fetchLiveSessions(false);
+    }, 5000);
     return () => clearInterval(interval);
-  }, [autoRefresh]);
+  }, [autoRefresh, selectedTestId]);
 
   const showNotification = (msg) => {
     setSuccessMsg(msg);
@@ -138,7 +154,7 @@ const LiveMonitoringView = () => {
                 Polling Mode
               </div>
               <div className="text-xs font-medium text-slate-700 dark:text-slate-300 mt-0.5">
-                {autoRefresh ? 'Auto (10s)' : 'Manual'}
+                {autoRefresh ? 'Auto (5s)' : 'Manual'}
               </div>
             </div>
             <Button
@@ -154,7 +170,7 @@ const LiveMonitoringView = () => {
 
       {/* Live Sessions Table */}
       <Card className="border-slate-200 dark:border-navy-800 shadow-sm overflow-hidden">
-        <CardHeader className="p-4 sm:p-5 flex items-center justify-between border-b border-slate-100 dark:border-navy-800">
+        <CardHeader className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-navy-800">
           <div className="flex items-center gap-2">
             <div className="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse" />
             <div>
@@ -162,14 +178,29 @@ const LiveMonitoringView = () => {
                 Live Test Sessions ({sessions.length})
               </h3>
               <p className="text-xs text-slate-400 mt-0.5">
-                Real-time active examination sessions currently connected to backend
+                Real-time student status, progress, and violation alerts (5s sync)
               </p>
             </div>
           </div>
 
-          <Button variant="ghost" size="sm" onClick={fetchLiveSessions} className="text-xs">
-            <RotateCcw className="w-3.5 h-3.5 mr-1" /> Poll Now
-          </Button>
+          <div className="flex items-center gap-2">
+            {tests.length > 0 && (
+              <select
+                value={selectedTestId}
+                onChange={(e) => setSelectedTestId(e.target.value)}
+                className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-850 text-slate-800 dark:text-slate-200 focus:outline-none focus:border-electric-500"
+              >
+                {tests.map((t) => (
+                  <option key={t._id || t.id} value={t._id || t.id}>
+                    {t.title}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button variant="ghost" size="sm" onClick={() => fetchLiveSessions(false)} className="text-xs">
+              <RotateCcw className="w-3.5 h-3.5 mr-1" /> Poll Now
+            </Button>
+          </div>
         </CardHeader>
 
         <div className="overflow-x-auto">
@@ -194,73 +225,86 @@ const LiveMonitoringView = () => {
               <thead className="bg-slate-50 dark:bg-navy-850/60 text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-navy-800 uppercase font-semibold tracking-wider text-[10px]">
                 <tr>
                   <th className="py-3 px-4">Student</th>
-                  <th className="py-3 px-4">Assessment</th>
-                  <th className="py-3 px-4">Elapsed Time</th>
-                  <th className="py-3 px-4">Remaining Window</th>
+                  <th className="py-3 px-4">Connection</th>
+                  <th className="py-3 px-4">Time Left</th>
                   <th className="py-3 px-4">Progress</th>
+                  <th className="py-3 px-4">Violations</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-navy-800 text-slate-700 dark:text-slate-300">
-                {sessions.map((s) => (
-                  <tr key={s.attemptId} className="hover:bg-slate-50/70 dark:hover:bg-navy-850/40 transition-colors">
-                    <td className="py-3.5 px-4">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {s.student.name}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        {s.student.email}
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-900 dark:text-white">
-                        {s.test.title}
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Total {s.test.durationMinutes} Minutes
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-medium text-slate-800 dark:text-slate-200">
-                      {formatSeconds(s.elapsedSeconds)}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono">
-                      {s.status === 'overdue' ? (
-                        <Badge variant="danger">Time Expired</Badge>
-                      ) : (
-                        <span className="text-electric-600 dark:text-electric-400 font-bold">
-                          {formatSeconds(s.remainingSeconds)}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3.5 px-4 w-44">
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-[10px] text-slate-400 font-medium">
-                          <span>Progress</span>
-                          <span>{s.progressPercent}%</span>
+                {sessions.map((s) => {
+                  const isOnline = s.connectionStatus === 'ONLINE';
+                  const timeLeftSec = s.timeLeft ?? s.remainingSeconds ?? 0;
+                  const violations = s.violationCount ?? 0;
+
+                  return (
+                    <tr key={s.attemptId} className="hover:bg-slate-50/70 dark:hover:bg-navy-850/40 transition-colors">
+                      <td className="py-3.5 px-4">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {s.student?.name || 'Student'}
                         </div>
-                        <div className="h-1.5 w-full bg-slate-100 dark:bg-navy-800 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              s.progressPercent > 85 ? 'bg-amber-500' : 'bg-electric-500'
-                            }`}
-                            style={{ width: `${s.progressPercent}%` }}
-                          />
+                        <div className="text-[11px] text-slate-400">
+                          {s.student?.email}
                         </div>
-                      </div>
-                    </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Button
-                        variant="danger"
-                        size="xs"
-                        onClick={() => handleForceSubmit(s.attemptId, s.student.name)}
-                        className="text-xs flex items-center gap-1 ml-auto"
-                      >
-                        <StopCircle className="w-3.5 h-3.5" />
-                        <span>Force Submit</span>
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={isOnline ? 'success' : 'secondary'}>
+                            {s.connectionStatus || (s.status === 'overdue' ? 'OFFLINE' : 'ONLINE')}
+                          </Badge>
+                          <span className="text-[10px] text-slate-400 uppercase font-mono">
+                            {s.status}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4 font-mono">
+                        {s.status === 'SUBMITTED' ? (
+                          <Badge variant="primary">Submitted</Badge>
+                        ) : (
+                          <span className="text-electric-600 dark:text-electric-400 font-bold">
+                            {formatSeconds(timeLeftSec)}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-4 w-44">
+                        <div className="space-y-1">
+                          <div className="flex justify-between text-[10px] text-slate-400 font-medium">
+                            <span>
+                              {s.totalQuestions ? `${s.answeredCount || 0}/${s.totalQuestions}` : 'Progress'}
+                            </span>
+                            <span>{s.progressPercent ?? 0}%</span>
+                          </div>
+                          <div className="h-1.5 w-full bg-slate-100 dark:bg-navy-800 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                (s.progressPercent ?? 0) > 85 ? 'bg-emerald-500' : 'bg-electric-500'
+                              }`}
+                              style={{ width: `${s.progressPercent ?? 0}%` }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <Badge variant={violations > 0 ? 'danger' : 'secondary'}>
+                          {violations} {violations === 1 ? 'alert' : 'alerts'}
+                        </Badge>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          disabled={s.status === 'SUBMITTED' || actionLoading}
+                          onClick={() => handleForceSubmit(s.attemptId, s.student?.name || 'Student')}
+                          className="text-xs flex items-center gap-1 ml-auto"
+                        >
+                          <StopCircle className="w-3.5 h-3.5" />
+                          <span>Force Submit</span>
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}

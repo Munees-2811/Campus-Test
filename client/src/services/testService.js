@@ -41,6 +41,15 @@ export const testService = {
     return await api.post(`/tests/${id}/submit`, payload);
   },
 
+  // Live Monitoring heartbeat (Student) & monitor feed (Admin)
+  sendHeartbeat: async (id, payload) => {
+    return await api.post(`/tests/${id}/heartbeat`, payload);
+  },
+
+  getLiveMonitor: async (id) => {
+    return await api.get(`/tests/${id}/live-monitor`);
+  },
+
   // Get student's previous test results
   getMyResults: async () => {
     return await api.get('/tests/results/my');

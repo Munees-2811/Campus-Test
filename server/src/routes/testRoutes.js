@@ -10,7 +10,9 @@ const {
   deleteTest,
   submitTest,
   getMyResults,
-  getTestResultsAdmin
+  getTestResultsAdmin,
+  recordHeartbeat,
+  getLiveMonitor
 } = require('../controllers/testController');
 const { protect, authorize } = require('../middleware/authMiddleware');
 
@@ -31,9 +33,11 @@ router.route('/:id')
 // Student interactive test taking routes
 router.post('/:id/start', protect, authorize('student'), startAttempt);
 router.post('/:id/save-answer', protect, authorize('student'), saveAnswer);
+router.post('/:id/heartbeat', protect, authorize('student'), recordHeartbeat);
 router.post('/:id/submit', protect, authorize('student'), submitTest);
 
-// Admin view results for a test
+// Admin view results & live monitoring for a test
 router.get('/:id/results', protect, authorize('admin'), getTestResultsAdmin);
+router.get('/:id/live-monitor', protect, authorize('admin'), getLiveMonitor);
 
 module.exports = router;
