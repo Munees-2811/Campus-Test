@@ -1483,6 +1483,346 @@ const getLiveMonitor = async (req, res, next) => {
   }
 };
 
+// ─── generateQuestions (Admin AI Question Generator via Gemini) ────────────────
+
+const generateQuestions = async (req, res, next) => {
+  try {
+    const {
+      topic = '',
+      difficulty = 'Medium',
+      count = 5,
+      contextText = '',
+      questionType = 'multiple_choice',
+      language = 'python'
+    } = req.body;
+    const cleanTopic = String(topic || '').trim();
+    const cleanContext = String(contextText || '').trim();
+
+    if (!cleanTopic && !cleanContext) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a topic or syllabus context to generate questions.'
+      });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+      return res.status(500).json({
+        success: false,
+        message: 'GEMINI_API_KEY is not configured on the server.'
+      });
+    }
+
+    const allowedTypes = ['multiple_choice', 'coding', 'debugging'];
+    const targetType = allowedTypes.includes(questionType) ? questionType : 'multiple_choice';
+    const targetLang = ['python', 'javascript', 'java', 'cpp', 'c'].includes(String(language).toLowerCase())
+      ? String(language).toLowerCase()
+      : 'python';
+    const maxCount = targetType === 'multiple_choice' ? 20 : 5;
+    const questionCount = Math.min(maxCount, Math.max(1, parseInt(count, 10) || (targetType === 'multiple_choice' ? 5 : 2)));
+    const allowedDiffs = ['Easy', 'Medium', 'Hard'];
+    const normalizedDiff = allowedDiffs.includes(difficulty) ? difficulty : 'Medium';
+
+    let prompt = '';
+    let responseSchema = null;
+
+    if (targetType === 'coding') {
+      prompt = [
+        `Generate ${questionCount} ${normalizedDiff}-difficulty competitive programming / coding challenge problems in ${targetLang}.`,
+        cleanTopic ? `Topic / Syllabus: ${cleanTopic}` : '',
+        cleanContext ? `Additional Context:\n${cleanContext.slice(0, 4000)}` : '',
+        `Each problem must read from standard input (stdin) and print to standard output (stdout). Provide title, questionText (concise summary), description (full problem statement), inputFormat, outputFormat, constraints, starterCode (in ${targetLang} reading from stdin), correctSolution (working ${targetLang} solution), 1-2 sampleTestCases (with input, expectedOutput, explanation), and 2 hiddenTestCases (with input, expectedOutput).`
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      responseSchema = {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            questionText: { type: 'STRING' },
+            description: { type: 'STRING' },
+            inputFormat: { type: 'STRING' },
+            outputFormat: { type: 'STRING' },
+            constraints: { type: 'STRING' },
+            starterCode: { type: 'STRING' },
+            correctSolution: { type: 'STRING' },
+            sampleTestCases: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  input: { type: 'STRING' },
+                  expectedOutput: { type: 'STRING' },
+                  explanation: { type: 'STRING' }
+                },
+                required: ['input', 'expectedOutput', 'explanation']
+              }
+            },
+            hiddenTestCases: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  input: { type: 'STRING' },
+                  expectedOutput: { type: 'STRING' }
+                },
+                required: ['input', 'expectedOutput']
+              }
+            }
+          },
+          required: [
+            'title',
+            'questionText',
+            'description',
+            'inputFormat',
+            'outputFormat',
+            'constraints',
+            'starterCode',
+            'correctSolution',
+            'sampleTestCases',
+            'hiddenTestCases'
+          ]
+        }
+      };
+    } else if (targetType === 'debugging') {
+      prompt = [
+        `Generate ${questionCount} ${normalizedDiff}-difficulty code debugging challenges in ${targetLang}.`,
+        cleanTopic ? `Topic / Syllabus: ${cleanTopic}` : '',
+        cleanContext ? `Additional Context:\n${cleanContext.slice(0, 4000)}` : '',
+        `Each challenge must read from stdin and print to stdout. Provide title, questionText, description (explaining what the code should do), inputFormat, outputFormat, constraints, buggyCode (realistic ${targetLang} code with 1-2 subtle logical/off-by-one/edge-case bugs), correctSolution (fixed ${targetLang} code), 1-2 sampleTestCases (input, expectedOutput, explanation), and 2 hiddenTestCases (input, expectedOutput).`
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      responseSchema = {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            title: { type: 'STRING' },
+            questionText: { type: 'STRING' },
+            description: { type: 'STRING' },
+            inputFormat: { type: 'STRING' },
+            outputFormat: { type: 'STRING' },
+            constraints: { type: 'STRING' },
+            buggyCode: { type: 'STRING' },
+            correctSolution: { type: 'STRING' },
+            sampleTestCases: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  input: { type: 'STRING' },
+                  expectedOutput: { type: 'STRING' },
+                  explanation: { type: 'STRING' }
+                },
+                required: ['input', 'expectedOutput', 'explanation']
+              }
+            },
+            hiddenTestCases: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                properties: {
+                  input: { type: 'STRING' },
+                  expectedOutput: { type: 'STRING' }
+                },
+                required: ['input', 'expectedOutput']
+              }
+            }
+          },
+          required: [
+            'title',
+            'questionText',
+            'description',
+            'inputFormat',
+            'outputFormat',
+            'constraints',
+            'buggyCode',
+            'correctSolution',
+            'sampleTestCases',
+            'hiddenTestCases'
+          ]
+        }
+      };
+    } else {
+      prompt = [
+        `Generate ${questionCount} ${normalizedDiff}-difficulty multiple-choice questions (MCQs) for a university/technical assessment.`,
+        cleanTopic ? `Topic / Syllabus: ${cleanTopic}` : '',
+        cleanContext ? `Additional Context:\n${cleanContext.slice(0, 4000)}` : '',
+        'Each question must have a clear questionText, exactly 4 distinct answer choices in options, and correctOptionIndex (integer 0 to 3).'
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      responseSchema = {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: {
+            questionText: { type: 'STRING' },
+            options: {
+              type: 'ARRAY',
+              items: { type: 'STRING' }
+            },
+            correctOptionIndex: { type: 'INTEGER' }
+          },
+          required: ['questionText', 'options', 'correctOptionIndex']
+        }
+      };
+    }
+
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            responseMimeType: 'application/json',
+            responseSchema
+          }
+        })
+      }
+    );
+
+    if (!response.ok) {
+      const errBody = await response.text();
+      return res.status(502).json({
+        success: false,
+        message: `Gemini API error (${response.status}): ${errBody.slice(0, 200)}`
+      });
+    }
+
+    const data = await response.json();
+    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+    let parsed;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: 'Failed to parse structured JSON response from Gemini.'
+      });
+    }
+
+    if (!Array.isArray(parsed)) {
+      return res.status(502).json({
+        success: false,
+        message: 'Gemini returned an unexpected format instead of a question array.'
+      });
+    }
+
+    let questions = [];
+    if (targetType === 'coding') {
+      questions = parsed
+        .slice(0, questionCount)
+        .map((item) => {
+          const samples = (Array.isArray(item.sampleTestCases) ? item.sampleTestCases : []).map((tc) => ({
+            input: String(tc.input ?? ''),
+            expectedOutput: String(tc.expectedOutput ?? ''),
+            explanation: String(tc.explanation ?? '')
+          }));
+          const hidden = (Array.isArray(item.hiddenTestCases) ? item.hiddenTestCases : []).map((tc) => ({
+            input: String(tc.input ?? ''),
+            expectedOutput: String(tc.expectedOutput ?? ''),
+            isHidden: true,
+            marks: 5
+          }));
+          return {
+            type: 'coding',
+            title: String(item.title || 'Coding Challenge').trim(),
+            difficulty: normalizedDiff,
+            questionText: String(item.questionText || item.description || '').trim(),
+            description: String(item.description || item.questionText || '').trim(),
+            inputFormat: String(item.inputFormat || '').trim(),
+            outputFormat: String(item.outputFormat || '').trim(),
+            constraints: String(item.constraints || '').trim(),
+            marks: 10,
+            timeLimit: 5,
+            memoryLimit: 256,
+            language: targetLang,
+            allowedLanguages: ['python', 'javascript', 'java', 'cpp', 'c'],
+            starterCode: {
+              [targetLang]: String(item.starterCode || '# Write your solution here\n')
+            },
+            correctSolution: String(item.correctSolution || ''),
+            sampleTestCases: samples,
+            testCases: [...samples.map((s) => ({ ...s, isHidden: false, marks: 5 })), ...hidden]
+          };
+        })
+        .filter((q) => q.questionText.length > 0);
+    } else if (targetType === 'debugging') {
+      questions = parsed
+        .slice(0, questionCount)
+        .map((item) => {
+          const samples = (Array.isArray(item.sampleTestCases) ? item.sampleTestCases : []).map((tc) => ({
+            input: String(tc.input ?? ''),
+            expectedOutput: String(tc.expectedOutput ?? ''),
+            explanation: String(tc.explanation ?? '')
+          }));
+          const hidden = (Array.isArray(item.hiddenTestCases) ? item.hiddenTestCases : []).map((tc) => ({
+            input: String(tc.input ?? ''),
+            expectedOutput: String(tc.expectedOutput ?? ''),
+            isHidden: true,
+            marks: 5
+          }));
+          return {
+            type: 'debugging',
+            title: String(item.title || 'Debugging Challenge').trim(),
+            difficulty: normalizedDiff,
+            questionText: String(item.questionText || item.description || '').trim(),
+            description: String(item.description || item.questionText || '').trim(),
+            inputFormat: String(item.inputFormat || '').trim(),
+            outputFormat: String(item.outputFormat || '').trim(),
+            constraints: String(item.constraints || '').trim(),
+            marks: 5,
+            timeLimit: 5,
+            memoryLimit: 256,
+            language: targetLang,
+            allowedLanguages: [targetLang],
+            buggyCode: String(item.buggyCode || '// Fix the bug\n'),
+            correctSolution: String(item.correctSolution || ''),
+            sampleTestCases: samples,
+            testCases: [...samples.map((s) => ({ ...s, isHidden: false, marks: 5 })), ...hidden]
+          };
+        })
+        .filter((q) => q.questionText.length > 0 && q.buggyCode.trim().length > 0);
+    } else {
+      questions = parsed
+        .slice(0, questionCount)
+        .map((item) => {
+          const opts = Array.isArray(item.options) ? item.options.slice(0, 4).map((o) => String(o ?? '').trim()) : [];
+          while (opts.length < 4) opts.push(`Option ${String.fromCharCode(65 + opts.length)}`);
+          const idx = Number.isInteger(item.correctOptionIndex) && item.correctOptionIndex >= 0 && item.correctOptionIndex <= 3
+            ? item.correctOptionIndex
+            : 0;
+          return {
+            type: 'multiple_choice',
+            questionText: String(item.questionText || '').trim(),
+            options: opts,
+            correctOptionIndex: idx
+          };
+        })
+        .filter((q) => q.questionText.length > 0);
+    }
+
+    return res.json({
+      success: true,
+      questionType: targetType,
+      count: questions.length,
+      questions
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
 module.exports = {
   getTests,
   getTestById,
@@ -1496,4 +1836,5 @@ module.exports = {
   getTestResultsAdmin,
   recordHeartbeat,
   getLiveMonitor,
+  generateQuestions,
 };

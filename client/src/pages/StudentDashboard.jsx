@@ -105,10 +105,6 @@ const StudentDashboard = () => {
         return 'Debugging Arena';
       case 'technical':
         return 'Technical Evaluation Quiz';
-      case 'aptitude':
-        return 'Aptitude & Logical Reasoning';
-      case 'sql':
-        return 'SQL & Database Arena';
       case 'results':
       case 'history':
         return 'Examination Results & Scorecards';
@@ -229,7 +225,7 @@ const StudentDashboard = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                   {/* 1. Coding Arena */}
                   <Card
                     onClick={() => setActiveTab('coding')}
@@ -280,42 +276,6 @@ const StudentDashboard = () => {
                       </h4>
                       <p className="text-[11px] text-slate-400 line-clamp-2">
                         Core Computer Science, Operating Systems, Networks, and DSA.
-                      </p>
-                    </CardBody>
-                  </Card>
-
-                  {/* 4. Aptitude Test */}
-                  <Card
-                    onClick={() => setActiveTab('aptitude')}
-                    className="border-slate-200 dark:border-navy-800 hover:border-amber-500 dark:hover:border-amber-500 hover:shadow-md transition-all cursor-pointer group"
-                  >
-                    <CardBody className="p-4 space-y-2">
-                      <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/70 text-amber-600 dark:text-amber-400 flex items-center justify-center font-bold">
-                        <Brain className="w-5 h-5" />
-                      </div>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-amber-600 transition-colors">
-                        Aptitude Test
-                      </h4>
-                      <p className="text-[11px] text-slate-400 line-clamp-2">
-                        Quantitative math, logical reasoning, and verbal comprehension.
-                      </p>
-                    </CardBody>
-                  </Card>
-
-                  {/* 5. SQL Test */}
-                  <Card
-                    onClick={() => setActiveTab('sql')}
-                    className="border-slate-200 dark:border-navy-800 hover:border-emerald-500 dark:hover:border-emerald-500 hover:shadow-md transition-all cursor-pointer group"
-                  >
-                    <CardBody className="p-4 space-y-2">
-                      <div className="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
-                        <Database className="w-5 h-5" />
-                      </div>
-                      <h4 className="text-xs font-bold text-slate-900 dark:text-white group-hover:text-emerald-600 transition-colors">
-                        SQL Test
-                      </h4>
-                      <p className="text-[11px] text-slate-400 line-clamp-2">
-                        Database joins, aggregations, queries, and schema architecture.
                       </p>
                     </CardBody>
                   </Card>
@@ -500,27 +460,7 @@ const StudentDashboard = () => {
             />
           )}
 
-          {/* 7. APTITUDE TEST */}
-          {activeTab === 'aptitude' && (
-            <AssignedTestsView
-              category="aptitude"
-              title="Aptitude & Reasoning Test"
-              subtitle="Quantitative aptitude, logical deductions, and verbal comprehension"
-              icon={Brain}
-            />
-          )}
-
-          {/* 8. SQL TEST */}
-          {activeTab === 'sql' && (
-            <AssignedTestsView
-              category="sql"
-              title="SQL & Database Arena"
-              subtitle="Relational schema architecture, complex joins, and query optimization"
-              icon={Database}
-            />
-          )}
-
-          {/* 9. RESULTS */}
+          {/* 7. RESULTS */}
           {(activeTab === 'results' || activeTab === 'history') && (
             <StudentResultsView onNavigateToTests={() => setActiveTab('tests')} />
           )}

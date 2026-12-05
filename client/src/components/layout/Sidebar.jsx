@@ -98,9 +98,7 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
       items: [
         { id: 'coding', label: 'Coding Arena', icon: Code2, badge: 'Code' },
         { id: 'debugging', label: 'Debugging Arena', icon: Bug, badge: 'Debug' },
-        { id: 'technical', label: 'Technical Quiz', icon: Cpu },
-        { id: 'aptitude', label: 'Aptitude Test', icon: Brain },
-        { id: 'sql', label: 'SQL Test', icon: Database }
+        { id: 'technical', label: 'Technical Quiz', icon: Cpu }
       ]
     },
     {

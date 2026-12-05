@@ -12,9 +12,13 @@ const {
   getMyResults,
   getTestResultsAdmin,
   recordHeartbeat,
-  getLiveMonitor
+  getLiveMonitor,
+  generateQuestions
 } = require('../controllers/testController');
 const { protect, authorize } = require('../middleware/authMiddleware');
+
+// Admin AI Question Generator route
+router.post('/generate-questions', protect, authorize('admin'), generateQuestions);
 
 // Student specific results route
 router.get('/results/my', protect, authorize('student'), getMyResults);

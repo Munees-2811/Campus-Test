@@ -37,11 +37,9 @@ const QUESTION_TYPES = [
   { id: 'multiple_answers', label: 'Multiple Correct MCQs', icon: CheckSquare },
   { id: 'numerical', label: 'Numerical Answer', icon: Calculator },
   { id: 'logical_reasoning', label: 'Logical Reasoning', icon: Brain },
-  { id: 'quantitative_aptitude', label: 'Quantitative Aptitude', icon: Hash },
   { id: 'verbal_ability', label: 'Verbal Ability', icon: BookOpen },
   { id: 'coding', label: 'Coding Challenge', icon: Code2 },
   { id: 'debugging', label: 'Debugging Arena', icon: Bug },
-  { id: 'sql', label: 'SQL Arena', icon: Database },
   { id: 'output_prediction', label: 'Output Prediction', icon: Terminal },
 ];
 

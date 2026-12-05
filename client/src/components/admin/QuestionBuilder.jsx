@@ -29,11 +29,9 @@ export const QUESTION_TYPES = [
   { id: 'multiple_answers', label: 'Multiple Correct MCQs', icon: CheckSquare, badge: 'Multi', desc: 'One or more correct answers (checkboxes)' },
   { id: 'numerical', label: 'Numerical Answer', icon: Calculator, badge: 'NUM', desc: 'Direct number/integer/decimal input with tolerance' },
   { id: 'logical_reasoning', label: 'Logical Reasoning', icon: Brain, badge: 'Logic', desc: 'Deductions, patterns, syllogisms, analogies' },
-  { id: 'quantitative_aptitude', label: 'Quantitative Aptitude', icon: Hash, badge: 'Quant', desc: 'Arithmetic, algebra, geometry, probability, speed/distance' },
   { id: 'verbal_ability', label: 'Verbal Ability', icon: BookOpen, badge: 'Verbal', desc: 'Reading comprehension, grammar, vocabulary, sentence correction' },
   { id: 'coding', label: 'Coding Challenge', icon: Code2, badge: 'Code', desc: 'Algorithm/implementation with test cases' },
   { id: 'debugging', label: 'Debugging Arena', icon: Bug, badge: 'Debug', desc: 'Find and fix bugs in flawed code' },
-  { id: 'sql', label: 'SQL Query Arena', icon: Database, badge: 'SQL', desc: 'Relational query design against schema' },
   { id: 'output_prediction', label: 'Output Prediction', icon: Terminal, badge: 'Output', desc: 'Predict execution output of snippet' },
 ];
 

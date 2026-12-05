@@ -95,6 +95,17 @@ const AdminDashboard = () => {
   const [currentTestResults, setCurrentTestResults] = useState(null);
   const [resultsLoading, setResultsLoading] = useState(false);
 
+  // AI Question Generator State
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiQuestionType, setAiQuestionType] = useState('multiple_choice');
+  const [aiLanguage, setAiLanguage] = useState('python');
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiDifficulty, setAiDifficulty] = useState('Medium');
+  const [aiCount, setAiCount] = useState(5);
+  const [aiContext, setAiContext] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+
   const initialTestState = {
     title: '',
     category: 'Technical',
@@ -111,6 +122,61 @@ const AdminDashboard = () => {
     ]
   };
   const [newTest, setNewTest] = useState(initialTestState);
+
+  const handleGenerateWithAI = async () => {
+    if (!aiTopic.trim() && !aiContext.trim()) {
+      setAiError('Please enter a topic or syllabus context.');
+      return;
+    }
+
+    try {
+      setAiLoading(true);
+      setAiError('');
+      const maxC = aiQuestionType === 'multiple_choice' ? 20 : 5;
+      const res = await testService.generateQuestions({
+        topic: aiTopic.trim(),
+        difficulty: aiDifficulty,
+        count: Math.min(maxC, Math.max(1, Number(aiCount) || 1)),
+        questionType: aiQuestionType,
+        language: aiLanguage,
+        contextText: aiContext.trim()
+      });
+
+      const generated = (res.questions || []).map((q) => {
+        if (q.type === 'coding' || q.type === 'debugging') {
+          return q;
+        }
+        return {
+          questionText: q.questionText,
+          options: Array.isArray(q.options) && q.options.length === 4 ? q.options : ['', '', '', ''],
+          correctAnswer: Number.isInteger(q.correctOptionIndex) ? q.correctOptionIndex : 0,
+          marks: 1
+        };
+      });
+
+      if (generated.length === 0) {
+        setAiError('No questions were generated. Try a more specific topic.');
+        return;
+      }
+
+      setNewTest((prev) => {
+        const hasOnlyBlankFirst =
+          prev.questions.length === 1 &&
+          !prev.questions[0].questionText?.trim() &&
+          (!Array.isArray(prev.questions[0].options) || prev.questions[0].options.every((o) => !o?.trim()));
+
+        return {
+          ...prev,
+          questions: hasOnlyBlankFirst ? generated : [...prev.questions, ...generated]
+        };
+      });
+      setAiOpen(false);
+    } catch (err) {
+      setAiError(err?.response?.data?.message || err.message || 'Failed to generate questions.');
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -645,7 +711,6 @@ const AdminDashboard = () => {
                 className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 dark:border-navy-750 bg-slate-50 dark:bg-navy-950 text-slate-800 dark:text-slate-200"
               >
                 <option value="Technical">Technical</option>
-                <option value="Aptitude">Aptitude</option>
                 <option value="Programming">Programming</option>
                 <option value="General">General</option>
               </select>
@@ -677,14 +742,164 @@ const AdminDashboard = () => {
 
           {/* Questions Builder */}
           <div className="space-y-4 pt-2 border-t border-slate-100 dark:border-navy-800">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                 Questions Builder ({newTest.questions.length})
               </h4>
-              <Button variant="outline" size="xs" type="button" onClick={handleAddQuestion}>
-                <Plus className="w-3.5 h-3.5 mr-1" /> Add Question
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  type="button"
+                  onClick={() => {
+                    setAiError('');
+                    setAiOpen((prev) => !prev);
+                  }}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1 text-electric-600" />
+                  Generate with AI
+                </Button>
+                <Button variant="outline" size="xs" type="button" onClick={handleAddQuestion}>
+                  <Plus className="w-3.5 h-3.5 mr-1" /> Add Question
+                </Button>
+              </div>
             </div>
+
+            {/* Compact Generate with AI Panel */}
+            {aiOpen && (
+              <div className="p-3.5 rounded-xl border border-electric-200 dark:border-electric-800 bg-electric-50/50 dark:bg-electric-950/30 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-electric-700 dark:text-electric-300 flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" /> AI Question Generator
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAiOpen(false)}
+                    className="text-[11px] text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                  >
+                    Close
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Question Type
+                    </label>
+                    <select
+                      value={aiQuestionType}
+                      onChange={(e) => {
+                        const t = e.target.value;
+                        setAiQuestionType(t);
+                        if (t !== 'multiple_choice' && aiCount > 5) setAiCount(2);
+                      }}
+                      className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="multiple_choice">MCQ</option>
+                      <option value="coding">Coding Challenge</option>
+                      <option value="debugging">Debugging Arena</option>
+                    </select>
+                  </div>
+
+                  <div className={aiQuestionType === 'multiple_choice' ? 'lg:col-span-2' : ''}>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Topic / Syllabus *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder={aiQuestionType === 'multiple_choice' ? 'e.g. Binary Trees, OS Scheduling' : 'e.g. Two Sum, Array Rotation'}
+                      value={aiTopic}
+                      onChange={(e) => setAiTopic(e.target.value)}
+                      className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                    />
+                  </div>
+
+                  {aiQuestionType !== 'multiple_choice' && (
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Language
+                      </label>
+                      <select
+                        value={aiLanguage}
+                        onChange={(e) => setAiLanguage(e.target.value)}
+                        className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                      >
+                        <option value="python">Python 3</option>
+                        <option value="javascript">JavaScript</option>
+                        <option value="java">Java</option>
+                        <option value="cpp">C++</option>
+                        <option value="c">C</option>
+                      </select>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Difficulty
+                    </label>
+                    <select
+                      value={aiDifficulty}
+                      onChange={(e) => setAiDifficulty(e.target.value)}
+                      className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                    >
+                      <option value="Easy">Easy</option>
+                      <option value="Medium">Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      Count (1–{aiQuestionType === 'multiple_choice' ? 20 : 5})
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={aiQuestionType === 'multiple_choice' ? 20 : 5}
+                      value={aiCount}
+                      onChange={(e) =>
+                        setAiCount(
+                          Math.min(
+                            aiQuestionType === 'multiple_choice' ? 20 : 5,
+                            Math.max(1, parseInt(e.target.value, 10) || 1)
+                          )
+                        )
+                      }
+                      className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <textarea
+                    rows={2}
+                    placeholder="Optional syllabus notes or context..."
+                    value={aiContext}
+                    onChange={(e) => setAiContext(e.target.value)}
+                    className="w-full p-2 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                  />
+                </div>
+
+                {aiError && (
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">
+                    {aiError}
+                  </p>
+                )}
+
+                <div className="flex justify-end">
+                  <Button
+                    variant="primary"
+                    size="xs"
+                    type="button"
+                    isLoading={aiLoading}
+                    onClick={handleGenerateWithAI}
+                  >
+                    <Sparkles className="w-3.5 h-3.5 mr-1" />
+                    {aiLoading ? 'Generating...' : 'Generate Questions'}
+                  </Button>
+                </div>
+              </div>
+            )}
 
             {newTest.questions.map((q, qIdx) => (
               <div
@@ -715,30 +930,51 @@ const AdminDashboard = () => {
                   className="w-full p-2 text-xs rounded-lg border border-slate-200 dark:border-navy-750 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
                 />
 
-                <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    Options (Select radio for correct answer):
-                  </span>
-                  {q.options.map((opt, oIdx) => (
-                    <div key={oIdx} className="flex items-center gap-2">
-                      <input
-                        type="radio"
-                        name={`correct-${qIdx}`}
-                        checked={q.correctAnswer === oIdx}
-                        onChange={() => handleQuestionChange(qIdx, 'correctAnswer', oIdx)}
-                        className="w-3.5 h-3.5 text-electric-600 cursor-pointer"
-                      />
-                      <input
-                        type="text"
-                        required
-                        placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
-                        value={opt}
-                        onChange={(e) => handleOptionChange(qIdx, oIdx, e.target.value)}
-                        className="flex-1 py-1 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-750 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
-                      />
+                {(q.type === 'coding' || q.type === 'debugging') ? (
+                  <div className="space-y-2 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={q.type === 'coding' ? 'primary' : 'danger'}>
+                        {q.type === 'coding' ? 'Coding Challenge' : 'Debugging Arena'}
+                      </Badge>
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {q.title || 'Untitled Problem'} ({q.language || 'python'})
+                      </span>
+                      <span className="text-slate-400">
+                        • {(q.testCases || []).length} test cases • {q.marks || 10} pts
+                      </span>
                     </div>
-                  ))}
-                </div>
+                    {q.buggyCode && (
+                      <pre className="p-2 rounded bg-slate-900 text-rose-300 font-mono text-[11px] overflow-x-auto">
+                        {q.buggyCode}
+                      </pre>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-1.5">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      Options (Select radio for correct answer):
+                    </span>
+                    {(q.options || []).map((opt, oIdx) => (
+                      <div key={oIdx} className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name={`correct-${qIdx}`}
+                          checked={q.correctAnswer === oIdx}
+                          onChange={() => handleQuestionChange(qIdx, 'correctAnswer', oIdx)}
+                          className="w-3.5 h-3.5 text-electric-600 cursor-pointer"
+                        />
+                        <input
+                          type="text"
+                          required
+                          placeholder={`Option ${String.fromCharCode(65 + oIdx)}`}
+                          value={opt}
+                          onChange={(e) => handleOptionChange(qIdx, oIdx, e.target.value)}
+                          className="flex-1 py-1 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-750 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -43,6 +43,15 @@ const AssessmentManagementView = () => {
   const [statusFilter, setStatusFilter] = useState('ALL'); // ALL, published, draft, archived
 
   // Create / Edit Modal State
+  const [aiOpen, setAiOpen] = useState(false);
+  const [aiQuestionType, setAiQuestionType] = useState('multiple_choice');
+  const [aiLanguage, setAiLanguage] = useState('python');
+  const [aiTopic, setAiTopic] = useState('');
+  const [aiDifficulty, setAiDifficulty] = useState('Medium');
+  const [aiCount, setAiCount] = useState(5);
+  const [aiContext, setAiContext] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTestId, setEditingTestId] = useState(null);
   const [modalTab, setModalTab] = useState('basic'); // 'basic' | 'questions' | 'settings' | 'assignments'
@@ -300,8 +309,6 @@ const AssessmentManagementView = () => {
               <option value="Technical">Technical</option>
               <option value="Coding">Coding</option>
               <option value="Debugging">Debugging</option>
-              <option value="Aptitude">Aptitude</option>
-              <option value="SQL">SQL</option>
             </select>
 
             {/* Status Filter */}
@@ -555,9 +562,7 @@ const AssessmentManagementView = () => {
                       const catToQType = {
                         Coding: 'coding',
                         Debugging: 'debugging',
-                        SQL: 'sql',
-                        Technical: 'multiple_choice',
-                        Aptitude: 'quantitative_aptitude'
+                        Technical: 'multiple_choice'
                       };
                       // If creating a new test with a single untouched blank question, auto-switch its type to match category
                       if (
@@ -580,8 +585,6 @@ const AssessmentManagementView = () => {
                     <option value="Technical">Technical MCQ</option>
                     <option value="Coding">Coding Arena</option>
                     <option value="Debugging">Debugging Arena</option>
-                    <option value="Aptitude">Aptitude & Reasoning</option>
-                    <option value="SQL">SQL & Database</option>
                   </select>
                 </div>
 
@@ -655,6 +658,206 @@ const AssessmentManagementView = () => {
           {/* TAB 2: QUESTIONS BUILDER */}
           {modalTab === 'questions' && (
             <div className="space-y-4">
+              <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-electric-200 dark:border-electric-800 bg-electric-50/40 dark:bg-electric-950/20">
+                <div className="text-xs text-slate-700 dark:text-slate-300">
+                  <span className="font-bold text-electric-700 dark:text-electric-300">AI Question Generator</span>
+                  <span className="ml-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    Generate MCQs from a topic or syllabus automatically
+                  </span>
+                </div>
+                <Button
+                  variant="primary"
+                  size="xs"
+                  type="button"
+                  onClick={() => {
+                    setAiError('');
+                    const cat = formData.category;
+                    if (cat === 'Coding') setAiQuestionType('coding');
+                    else if (cat === 'Debugging') setAiQuestionType('debugging');
+                    else setAiQuestionType('multiple_choice');
+                    setAiOpen((prev) => !prev);
+                  }}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mr-1" />
+                  Generate with AI
+                </Button>
+              </div>
+
+              {aiOpen && (
+                <div className="p-3.5 rounded-xl border border-electric-200 dark:border-electric-800 bg-electric-50/50 dark:bg-electric-950/30 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Question Type
+                      </label>
+                      <select
+                        value={aiQuestionType}
+                        onChange={(e) => {
+                          const t = e.target.value;
+                          setAiQuestionType(t);
+                          if (t !== 'multiple_choice' && aiCount > 5) setAiCount(2);
+                        }}
+                        className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                      >
+                        <option value="multiple_choice">MCQ</option>
+                        <option value="coding">Coding Challenge</option>
+                        <option value="debugging">Debugging Arena</option>
+                      </select>
+                    </div>
+
+                    <div className={aiQuestionType === 'multiple_choice' ? 'lg:col-span-2' : ''}>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Topic / Syllabus *
+                      </label>
+                      <input
+                        type="text"
+                        placeholder={aiQuestionType === 'multiple_choice' ? 'e.g. Binary Trees, OS Scheduling' : 'e.g. Two Sum, Array Rotation, Linked List'}
+                        value={aiTopic}
+                        onChange={(e) => setAiTopic(e.target.value)}
+                        className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                      />
+                    </div>
+
+                    {aiQuestionType !== 'multiple_choice' && (
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Language
+                        </label>
+                        <select
+                          value={aiLanguage}
+                          onChange={(e) => setAiLanguage(e.target.value)}
+                          className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                        >
+                          <option value="python">Python 3</option>
+                          <option value="javascript">JavaScript</option>
+                          <option value="java">Java</option>
+                          <option value="cpp">C++</option>
+                          <option value="c">C</option>
+                        </select>
+                      </div>
+                    )}
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Difficulty
+                      </label>
+                      <select
+                        value={aiDifficulty}
+                        onChange={(e) => setAiDifficulty(e.target.value)}
+                        className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                      >
+                        <option value="Easy">Easy</option>
+                        <option value="Medium">Medium</option>
+                        <option value="Hard">Hard</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Count (1–{aiQuestionType === 'multiple_choice' ? 20 : 5})
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        max={aiQuestionType === 'multiple_choice' ? 20 : 5}
+                        value={aiCount}
+                        onChange={(e) =>
+                          setAiCount(
+                            Math.min(
+                              aiQuestionType === 'multiple_choice' ? 20 : 5,
+                              Math.max(1, parseInt(e.target.value, 10) || 1)
+                            )
+                          )
+                        }
+                        className="w-full py-1.5 px-2.5 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                      />
+                    </div>
+                  </div>
+
+                  <textarea
+                    rows={2}
+                    placeholder="Optional syllabus notes or context..."
+                    value={aiContext}
+                    onChange={(e) => setAiContext(e.target.value)}
+                    className="w-full p-2 text-xs rounded-lg border border-slate-200 dark:border-navy-700 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200"
+                  />
+
+                  {aiError && (
+                    <p className="text-[11px] text-rose-600 dark:text-rose-400 font-medium">{aiError}</p>
+                  )}
+
+                  <div className="flex justify-end gap-2">
+                    <Button variant="outline" size="xs" type="button" onClick={() => setAiOpen(false)}>
+                      Cancel
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="xs"
+                      type="button"
+                      isLoading={aiLoading}
+                      onClick={async () => {
+                        if (!aiTopic.trim() && !aiContext.trim()) {
+                          setAiError('Please enter a topic or syllabus context.');
+                          return;
+                        }
+                        try {
+                          setAiLoading(true);
+                          setAiError('');
+                          const maxC = aiQuestionType === 'multiple_choice' ? 20 : 5;
+                          const res = await testService.generateQuestions({
+                            topic: aiTopic.trim(),
+                            difficulty: aiDifficulty,
+                            count: Math.min(maxC, Math.max(1, Number(aiCount) || 1)),
+                            questionType: aiQuestionType,
+                            language: aiLanguage,
+                            contextText: aiContext.trim()
+                          });
+                          const generated = (res.questions || []).map((q) => {
+                            if (q.type === 'coding' || q.type === 'debugging') {
+                              return {
+                                ...createDefaultQuestion(q.type),
+                                ...q,
+                                starterCode: q.type === 'coding'
+                                  ? { ...createDefaultQuestion('coding').starterCode, ...(q.starterCode || {}) }
+                                  : undefined
+                              };
+                            }
+                            return {
+                              ...createDefaultQuestion('multiple_choice'),
+                              questionText: q.questionText,
+                              options: Array.isArray(q.options) && q.options.length === 4 ? q.options : ['', '', '', ''],
+                              correctAnswer: Number.isInteger(q.correctOptionIndex) ? q.correctOptionIndex : 0,
+                              marks: 1
+                            };
+                          });
+                          if (generated.length === 0) {
+                            setAiError('No questions were generated. Try a more specific topic.');
+                            return;
+                          }
+                          setFormData((prev) => {
+                            const hasOnlyBlankFirst =
+                              prev.questions.length === 1 &&
+                              !prev.questions[0].questionText?.trim();
+                            return {
+                              ...prev,
+                              questions: hasOnlyBlankFirst ? generated : [...prev.questions, ...generated]
+                            };
+                          });
+                          setAiOpen(false);
+                        } catch (err) {
+                          setAiError(err?.response?.data?.message || err.message || 'Failed to generate questions.');
+                        } finally {
+                          setAiLoading(false);
+                        }
+                      }}
+                    >
+                      <Sparkles className="w-3.5 h-3.5 mr-1" />
+                      {aiLoading ? 'Generating...' : 'Generate Questions'}
+                    </Button>
+                  </div>
+                </div>
+              )}
+
               <QuestionBuilder
                 questions={formData.questions || []}
                 onChange={(updatedQuestions) => setFormData({ ...formData, questions: updatedQuestions })}

@@ -11,6 +11,11 @@ export const testService = {
     return await api.get(`/tests/${id}`);
   },
 
+  // Admin AI Question Generator
+  generateQuestions: async (payload) => {
+    return await api.post('/tests/generate-questions', payload);
+  },
+
   // Create new test (Admin only)
   createTest: async (testData) => {
     return await api.post('/tests', testData);
