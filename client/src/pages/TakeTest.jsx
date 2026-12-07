@@ -41,6 +41,7 @@ import {
 } from 'lucide-react';
 
 const MAX_FULLSCREEN_EXITS = 3;
+const MAX_TAB_SWITCHES = 3;
 
 const getFullscreenElement = () =>
   document.fullscreenElement ||
@@ -267,18 +268,31 @@ const TakeTest = () => {
       if (document.hidden && !isSubmittingRef.current) {
         setTabSwitchCount((c) => {
           const next = c + 1;
-          setMonitoringAlert(
-            `Warning: Tab switch or window minimize detected (#${next}). This activity is recorded.`
-          );
+          tabSwitchCountRef.current = next;
+
           const snap = latestHeartbeatStateRef.current;
           testService
             .sendHeartbeat(id, {
               progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
               timeLeft: snap.timeLeft,
               violationCount: next + fullscreenExitCountRef.current,
-              status: 'ACTIVE'
+              status: next >= MAX_TAB_SWITCHES ? 'SUBMITTED' : 'ACTIVE'
             })
             .catch(() => { });
+
+          if (next >= MAX_TAB_SWITCHES) {
+            setMonitoringAlert(
+              `Maximum tab switches (${MAX_TAB_SWITCHES}) reached. Submitting your exam automatically.`
+            );
+            if (handleSubmitTestRef.current && !isSubmittingRef.current) {
+              handleSubmitTestRef.current(next);
+            }
+          } else {
+            setMonitoringAlert(
+              `Warning: Tab switch or window minimize detected (${next}/${MAX_TAB_SWITCHES}). Reaching ${MAX_TAB_SWITCHES} will auto-submit your exam.`
+            );
+          }
+
           return next;
         });
       }
@@ -565,9 +579,13 @@ const TakeTest = () => {
   };
 
   // Submit and Evaluated Test in Supabase
-  const handleSubmitTest = async () => {
+  const handleSubmitTest = async (overrideTabSwitchCount) => {
     if (isSubmittingRef.current) return;
     isSubmittingRef.current = true;
+    const finalTabSwitchCount =
+      typeof overrideTabSwitchCount === 'number'
+        ? overrideTabSwitchCount
+        : tabSwitchCountRef.current;
     try {
       setIsSubmitting(true);
       setIsConfirmModalOpen(false);
@@ -626,7 +644,7 @@ const TakeTest = () => {
       const res = await testService.submitTest(id, {
         answers: formattedAnswers,
         timeTakenSeconds: Math.max(0, totalTimeSpent),
-        tabSwitchCount
+        tabSwitchCount: finalTabSwitchCount
       });
 
       const snap = latestHeartbeatStateRef.current;
@@ -634,7 +652,7 @@ const TakeTest = () => {
         .sendHeartbeat(id, {
           progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
           timeLeft: 0,
-          violationCount: tabSwitchCount + fullscreenExitCount,
+          violationCount: finalTabSwitchCount + fullscreenExitCountRef.current,
           status: 'SUBMITTED'
         })
         .catch(() => { });

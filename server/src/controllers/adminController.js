@@ -1224,6 +1224,7 @@ const getAdminResults = async (req, res, next) => {
       passed: r.passed,
       percentage: Math.round((r.score / (r.total_marks || 1)) * 100),
       timeTakenSeconds: r.time_taken_seconds,
+      tabSwitches: r.tab_switches ?? 0,
       answers: r.answers || [],
       createdAt: r.created_at
     }));

@@ -76,7 +76,7 @@ const ResultsView = () => {
   const handleExportCSV = () => {
     if (filteredResults.length === 0) return;
 
-    const headers = ['Student Name', 'Email', 'Assessment', 'Score', 'Total Marks', 'Percentage', 'Status', 'Time Taken (sec)', 'Completed At'];
+    const headers = ['Student Name', 'Email', 'Assessment', 'Score', 'Total Marks', 'Percentage', 'Status', 'Tab Switches', 'Time Taken (sec)', 'Completed At'];
     const rows = filteredResults.map((r) => [
       `"${r.student?.name || ''}"`,
       `"${r.student?.email || ''}"`,
@@ -85,6 +85,7 @@ const ResultsView = () => {
       r.totalMarks,
       `${r.percentage}%`,
       r.passed ? 'PASSED' : 'FAILED',
+      r.tabSwitches ?? 0,
       r.timeTakenSeconds,
       `"${new Date(r.createdAt).toISOString()}"`
     ]);
@@ -198,6 +199,7 @@ const ResultsView = () => {
                   <th className="py-3 px-4">Score</th>
                   <th className="py-3 px-4">Percentage</th>
                   <th className="py-3 px-4">Outcome</th>
+                  <th className="py-3 px-4">Tab Switches</th>
                   <th className="py-3 px-4">Time Taken</th>
                   <th className="py-3 px-4">Submitted At</th>
                   <th className="py-3 px-4 text-right">Actions</th>
@@ -243,6 +245,11 @@ const ResultsView = () => {
                         <Badge variant="danger">Failed</Badge>
                       )}
                     </td>
+                    <td className="py-3.5 px-4">
+                      <Badge variant={(r.tabSwitches || 0) >= 3 ? 'danger' : (r.tabSwitches || 0) > 0 ? 'warning' : 'secondary'}>
+                        {r.tabSwitches || 0} tab {(r.tabSwitches || 0) === 1 ? 'switch' : 'switches'}
+                      </Badge>
+                    </td>
                     <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {formatSeconds(r.timeTakenSeconds)}
                     </td>
@@ -284,6 +291,11 @@ const ResultsView = () => {
                 </h4>
                 <div className="text-[11px] text-slate-400 mt-0.5">
                   {selectedResult.student?.email} • {selectedResult.test?.title}
+                </div>
+                <div className="mt-1.5">
+                  <Badge variant={(selectedResult.tabSwitches || 0) >= 3 ? 'danger' : (selectedResult.tabSwitches || 0) > 0 ? 'warning' : 'secondary'}>
+                    {selectedResult.tabSwitches || 0} Tab {(selectedResult.tabSwitches || 0) === 1 ? 'Switch' : 'Switches'}
+                  </Badge>
                 </div>
               </div>
               <div className="text-right">
