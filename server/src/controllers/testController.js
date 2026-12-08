@@ -1,4 +1,5 @@
 const supabase = require('../config/supabaseClient');
+const { notifyUser, notifyAllStudents } = require('./notificationController');
 
 // ─── Formatters & Metadata Serialization ─────────────────────────────────────
 
@@ -774,6 +775,13 @@ const createTest = async (req, res, next) => {
       await supabase.from('assignments').upsert(assignmentRows, { onConflict: 'test_id,student_id' });
     }
 
+    if (data.is_active) {
+      notifyAllStudents({
+        title: 'New Assessment Published',
+        message: `New test available: ${data.title}`
+      });
+    }
+
     return res.status(201).json({
       success: true,
       message: `Assessment ${mergedSettings.status === 'draft' ? 'saved as draft' : 'published'} successfully.`,
@@ -883,6 +891,13 @@ const updateTest = async (req, res, next) => {
       }));
 
       await supabase.from('assignments').upsert(assignmentRows, { onConflict: 'test_id,student_id' });
+    }
+
+    if (!existing.is_active && data.is_active) {
+      notifyAllStudents({
+        title: 'New Assessment Published',
+        message: `New test available: ${data.title}`
+      });
     }
 
     return res.json({
@@ -1220,6 +1235,13 @@ const submitTest = async (req, res, next) => {
       .update({ status: 'completed' })
       .eq('test_id', testId)
       .eq('student_id', studentId);
+
+    const pct = test.total_marks > 0 ? Math.round((finalScore / test.total_marks) * 100) : 0;
+    notifyUser({
+      userId: studentId,
+      title: 'Assessment Result',
+      message: `Result published for ${test.title}: ${pct}%`
+    });
 
     // 4. Secure Result Response based on Admin Release Policy
     const releaseImmediately = meta.releaseResultsImmediately !== false;

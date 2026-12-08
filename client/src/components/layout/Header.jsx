@@ -2,11 +2,11 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import Badge from '../common/Badge';
+import NotificationBell from '../common/NotificationBell';
 import {
   Menu,
   Sun,
   Moon,
-  Bell,
   Search,
   Sparkles,
   ShieldCheck,
@@ -71,15 +71,7 @@ const Header = ({ onOpenSidebar, onMenuClick, title, subtitle, searchVal, setSea
         </button>
 
         {/* Notifications */}
-        <div className="relative">
-          <button
-            title="Notifications"
-            className="p-2 rounded-lg text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-navy-800 transition-colors"
-          >
-            <Bell className="w-4 h-4" />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#0EA5E9]" />
-          </button>
-        </div>
+        <NotificationBell />
 
         {/* User Pill */}
         <div className="flex items-center space-x-2 pl-2 border-l border-[#E2E8F0] dark:border-navy-800">

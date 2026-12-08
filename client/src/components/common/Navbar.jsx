@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Badge from './Badge';
+import NotificationBell from './NotificationBell';
 import { GraduationCap, LogOut, User as UserIcon } from 'lucide-react';
 
 const Navbar = () => {
@@ -34,6 +35,8 @@ const Navbar = () => {
           {/* User actions */}
           {isAuthenticated && (
             <div className="flex items-center space-x-4">
+              <NotificationBell />
+
               <div className="hidden sm:flex items-center space-x-2.5 text-right">
                 <div className="flex flex-col items-end">
                   <span className="text-sm font-semibold text-slate-800 leading-tight">
