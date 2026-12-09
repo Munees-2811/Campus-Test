@@ -262,9 +262,17 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
           {/* User profile capsule */}
           <div className="p-2 rounded-xl bg-[#14213D]/80 border border-white/15 flex items-center justify-between">
             <div className="flex items-center space-x-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
-                {user?.name ? user.name.charAt(0).toUpperCase() : 'S'}
-              </div>
+              {user?.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user?.name || 'Student'}
+                  className="w-8 h-8 rounded-lg object-cover border border-white/20 flex-shrink-0"
+                />
+              ) : (
+                <div className="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center font-bold text-xs flex-shrink-0">
+                  {user?.name ? user.name.charAt(0).toUpperCase() : 'S'}
+                </div>
+              )}
               <div className="flex flex-col min-w-0">
                 <span className="text-xs font-semibold text-white truncate">
                   {user?.name || 'Student'}

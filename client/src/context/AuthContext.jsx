@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import authService from '../services/authService';
+import studentService from '../services/studentService';
 
 const AuthContext = createContext(null);
 
@@ -22,8 +23,19 @@ export const AuthProvider = ({ children }) => {
       try {
         const res = await authService.getMe();
         if (res.user) {
-          setUser(res.user);
-          localStorage.setItem('campustest_user', JSON.stringify(res.user));
+          let mergedUser = res.user;
+          if (res.user.role === 'student') {
+            try {
+              const profRes = await studentService.getProfile();
+              if (profRes?.profile?.avatarUrl) {
+                mergedUser = { ...res.user, avatarUrl: profRes.profile.avatarUrl };
+              }
+            } catch {
+              // Non-blocking avatar hydration
+            }
+          }
+          setUser(mergedUser);
+          localStorage.setItem('campustest_user', JSON.stringify(mergedUser));
         }
       } catch (err) {
         // Token invalid / backend down → clear and show login
@@ -63,6 +75,19 @@ export const AuthProvider = ({ children }) => {
     return await authService.changePassword(passwords);
   };
 
+  const updateUser = (partial) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const updated = { ...prev, ...partial };
+      try {
+        localStorage.setItem('campustest_user', JSON.stringify(updated));
+      } catch {
+        // Ignore storage errors
+      }
+      return updated;
+    });
+  };
+
   const value = {
     user,
     token,
@@ -71,6 +96,7 @@ export const AuthProvider = ({ children }) => {
     logout,
     registerAdmin,
     changePassword,
+    updateUser,
     isAuthenticated: !!token && !!user,
     isAdmin: user?.role === 'admin',
     isStudent: user?.role === 'student'

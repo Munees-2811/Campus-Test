@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useAuth } from '../../context/AuthContext';
 import Card, { CardBody, CardHeader } from '../common/Card';
 import Button from '../common/Button';
 import Badge from '../common/Badge';
@@ -57,6 +58,7 @@ const compressAvatarImage = (file) =>
   });
 
 const StudentProfileView = () => {
+  const { updateUser } = useAuth();
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,6 +84,9 @@ const StudentProfileView = () => {
       setError('');
       const res = await studentService.getProfile();
       setProfile(res.profile);
+      if (res.profile) {
+        updateUser({ avatarUrl: res.profile.avatarUrl || '', name: res.profile.name });
+      }
       setFormData({
         name: res.profile?.name || '',
         rollNumber: res.profile?.rollNumber || '',
@@ -147,6 +152,7 @@ const StudentProfileView = () => {
         if (res.profile) {
           setProfile(res.profile);
           setFormData((prev) => ({ ...prev, avatarUrl: res.profile.avatarUrl || '' }));
+          updateUser({ avatarUrl: res.profile.avatarUrl || '' });
         }
         setSuccessMsg('Profile picture updated successfully.');
         setTimeout(() => setSuccessMsg(''), 4000);
@@ -176,6 +182,7 @@ const StudentProfileView = () => {
       if (res.profile) {
         setProfile(res.profile);
         setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+        updateUser({ avatarUrl: '' });
       }
       setSuccessMsg('Profile picture removed.');
       setTimeout(() => setSuccessMsg(''), 4000);
@@ -207,6 +214,10 @@ const StudentProfileView = () => {
 
       if (res.profile) {
         setProfile(res.profile);
+        updateUser({
+          name: res.profile.name,
+          avatarUrl: res.profile.avatarUrl || ''
+        });
         // Sync updated name to stored user object if present
         try {
           const storedUser = localStorage.getItem('user');
@@ -239,7 +250,7 @@ const StudentProfileView = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       {successMsg && (
         <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl flex items-center gap-2.5">
           <CheckCircle2 className="w-4 h-4 flex-shrink-0" />

@@ -75,9 +75,17 @@ const Header = ({ onOpenSidebar, onMenuClick, title, subtitle, searchVal, setSea
 
         {/* User Pill */}
         <div className="flex items-center space-x-2 pl-2 border-l border-[#E2E8F0] dark:border-navy-800">
-          <div className="w-8 h-8 rounded-full bg-[#14213D] dark:bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center">
-            {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
-          </div>
+          {user?.avatarUrl ? (
+            <img
+              src={user.avatarUrl}
+              alt={user?.name || 'User'}
+              className="w-8 h-8 rounded-full object-cover border border-[#E2E8F0] dark:border-navy-700 flex-shrink-0"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-full bg-[#14213D] dark:bg-[#2563EB] text-white font-bold text-xs flex items-center justify-center">
+              {user?.name ? user.name.charAt(0).toUpperCase() : 'U'}
+            </div>
+          )}
           <div className="hidden sm:flex flex-col text-left">
             <span className="text-xs font-semibold text-[#0F172A] dark:text-white leading-tight">
               {user?.name}
