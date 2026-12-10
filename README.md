@@ -1,31 +1,55 @@
-# CampusTest - Full-Stack Application (React + Vite + Express + Supabase PostgreSQL)
+# CampusTest — Online Assessment & Coding Proctoring Platform
 
 [![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](https://vitejs.dev/)
 [![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)](https://expressjs.com/)
 [![Supabase](https://img.shields.io/badge/Supabase-PostgreSQL%2015-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![JWT](https://img.shields.io/badge/Auth-JWT%20%2B%20bcrypt-black?logo=jsonwebtokens)](https://jwt.io/)
+[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 
-A modern, scalable Campus Assessment and Testing Platform built with **React**, **Vite**, **Express.js**, and **Supabase (PostgreSQL)**, featuring **Tailwind CSS**, **JWT Authentication**, and **Role-Based Access Control (Admin & Student)**.
+A full-stack campus assessment, coding evaluation, and proctoring platform built with **React**, **Vite**, **Express.js**, **Supabase (PostgreSQL)**, **Judge0**, and **Google Gemini AI**, featuring **JWT Authentication** and **Role-Based Access Control (Admin & Student)**.
+
+---
+
+## 📸 Screenshots
+
+### Authentication (Sign In)
+![CampusTest Sign In](docs/screenshots/login.png)
+
+### Student Examination Dashboard
+![Student Examination Dashboard](docs/screenshots/student-dashboard.jpg)
+
+### Student Coding Arena
+![Student Coding Arena](docs/screenshots/student-coding-arena.jpg)
+
+### Student Performance Analytics
+![Student Performance Analytics](docs/screenshots/student-analytics.jpg)
+
+### Admin Console — Executive Overview & Intel
+![Admin Console](docs/screenshots/admin-dashboard.jpg)
+
+### Campus Leaderboard & Honor Roll
+![Official Campus Honor Roll and Leaderboard](docs/screenshots/leaderboard.jpg)
 
 ---
 
 ## 🌟 Features
 
-- **JWT Authentication & Authorization**: Secure JWT-based authentication with bcrypt password hashing. Strict role enforcement for **Admin** and **Student** roles.
+- **JWT Authentication & Role-Based Access Control**: Secure JWT + bcrypt authentication for **Admin** and **Student** portals.
 - **Admin Control Center**:
-  - Create assessments with multiple-choice questions (MCQs), dynamic options, answer keys, time limits, and publish status.
-  - View all student submissions, scores, passing rates, and class analytics.
-  - Update or delete assessments and inspect question-level responses.
-- **Student Portal**:
-  - Live Assessment Catalog: View all active published assessments.
-  - Interactive Timed Test Room: Real-time countdown timer, question palette navigation, instant answer selection, and auto-submit upon timer expiration.
-  - Instant Scorecard & Performance Metrics: Immediate score computation with percentage and pass/fail evaluation.
-- **Supabase PostgreSQL as Database**: High-performance relational database with structured tables for profiles, tests, results, activity logs, and notifications.
-- **Server-Side Answer Validation**: Correct answers are kept strictly server-side and are **never** exposed to students or sent to the frontend during test taking.
-- **Row Level Security (RLS)**: Comprehensive RLS policies defined on Supabase for defense in depth.
-- **Modern UI/UX**: Styled with Tailwind CSS, fully responsive layouts, reusable component library (cards, modals, loaders, badges, inputs, buttons).
+  - Create & manage **Technical MCQ**, **Coding Arena**, and **Debugging Arena** assessments with question randomization, negative marking, scheduling windows, and student assignments.
+  - **AI Question Generator Agent (Gemini)**: Generate structured MCQs, Coding Challenges, and Debugging Challenges directly inside the assessment builder (`POST /api/tests/generate-questions`).
+  - **Real-Time Live Monitoring**: 5-second flicker-free polling showing `ONLINE`/`OFFLINE` student status, live progress, remaining time, violation alerts, and force-submit controls.
+  - **Results & Telemetry**: View scores, pass/fail outcomes, tab-switch warning counts, question-level scorecards, and CSV exports.
+- **Student Examination Portal**:
+  - **Distraction-Free Quiz & Coding Arena**: Light-blue & white examination UI with right-side question navigation palette, Monaco code editor (`C`, `C++`, `Java 17`, `Python 3`, `JavaScript`), sample test runs (`Run Code`), and full hidden test-case grading (`Submit Code`) via Judge0.
+  - **Anti-Cheating & Proctoring**:
+    - Pre-test **Strict Full-Screen Mode** gate with vendor-prefixed exit detection, blocking warning modal (max 3 exits), and automatic submission when exceeded.
+    - Client-side **Question Randomization** preserving real question IDs for server grading.
+    - **`visibilitychange` Tab-Switch Detection** with warning banners and automatic submission on the 3rd tab switch, persisted in `results.tab_switches`.
+    - **10-Second Heartbeat** syncing progress, remaining time, and violations to Supabase.
+  - **Performance Trajectory & Profile**: Chronological score progression chart, academic profile with avatar upload synced across sidebar & header, and in-app notification bell with unread badge and 30s polling.
+- **Automated Testing & CI**: Built-in `node --test` unit tests for scoring, pass/fail thresholds, and timer expiration, plus GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ---
 
@@ -33,113 +57,29 @@ A modern, scalable Campus Assessment and Testing Platform built with **React**, 
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite, Tailwind CSS, React Router v6, Axios |
+| Frontend | React 18, Vite 6, Tailwind CSS, React Router, Axios, Monaco Editor, Recharts |
 | Backend | Node.js, Express.js 5 |
-| Database | Supabase (PostgreSQL 15) |
-| Auth | JWT (jsonwebtoken), bcryptjs |
-| Styling | Tailwind CSS |
-
----
-
-## 🏗️ Project Structure
-
-```
-Campus-Test/
-├── package.json                         # Root convenience runner scripts
-├── .gitignore
-├── README.md
-│
-├── server/                              # Express & Node.js Backend
-│   ├── .env                             # Backend environment variables
-│   ├── .env.example                     # Backend env template
-│   ├── package.json
-│   ├── server.js                        # HTTP server entry point
-│   └── src/
-│       ├── app.js                       # Express app configuration & middleware
-│       ├── config/
-│       │   ├── supabaseClient.js        # Supabase Admin client with service role key
-│       │   └── migrations/              # Supabase PostgreSQL schema migrations
-│       │       ├── 001_profiles.sql
-│       │       ├── 002_tests.sql
-│       │       ├── 003_results.sql
-│       │       ├── 004_rls_policies.sql
-│       │       ├── 005_notifications.sql
-│       │       ├── 006_activity_logs.sql
-│       │       └── 007_seed.sql
-│       ├── controllers/
-│       │   ├── authController.js        # Register, Login, Me endpoints
-│       │   ├── testController.js        # Test CRUD, submissions, evaluations
-│       │   └── dashboardController.js   # Admin & Student analytics stats
-│       ├── middleware/
-│       │   ├── authMiddleware.js        # JWT verification & role authorization
-│       │   └── errorMiddleware.js       # Centralized error handler & 404 catcher
-│       ├── routes/
-│       │   ├── authRoutes.js            # /api/auth routes
-│       │   ├── testRoutes.js            # /api/tests routes
-│       │   └── dashboardRoutes.js       # /api/dashboard routes
-│       └── utils/
-│           ├── generateToken.js         # JWT generation helper
-│           └── seeder.js                # Database seeder script
-│
-└── client/                              # React + Vite Frontend
-    ├── .env                             # Frontend environment variables
-    ├── .env.example                     # Frontend env template
-    ├── index.html
-    ├── package.json
-    ├── vite.config.js
-    ├── tailwind.config.js
-    ├── postcss.config.js
-    └── src/
-        ├── main.jsx                     # React DOM entry point
-        ├── App.jsx                      # Router & AuthProvider root
-        ├── index.css                    # Tailwind CSS directives
-        ├── context/
-        │   └── AuthContext.jsx          # Global auth state & user session
-        ├── components/
-        │   └── common/
-        │       ├── Badge.jsx            # Status & role badges
-        │       ├── Button.jsx           # Reusable button with loading state
-        │       ├── Card.jsx             # Card container component
-        │       ├── Input.jsx            # Form input with validation display
-        │       ├── Loader.jsx           # Loading spinner component
-        │       ├── Modal.jsx            # Accessible dialog modal
-        │       ├── Navbar.jsx           # Header navbar with user menu
-        │       └── ProtectedRoute.jsx   # Role-based route guard
-        ├── pages/
-        │   ├── Login.jsx                # Sign in page
-        │   ├── Register.jsx             # Sign up with Admin/Student role selection
-        │   ├── AdminDashboard.jsx       # Admin management & metrics
-        │   ├── StudentDashboard.jsx     # Student available tests & history
-        │   ├── TakeTest.jsx             # Timed interactive assessment room
-        │   ├── Unauthorized.jsx         # 403 Forbidden page
-        │   └── NotFound.jsx             # 404 Not Found page
-        ├── routes/
-        │   └── AppRoutes.jsx            # Route definitions
-        └── services/
-            ├── api.js                   # Axios client instance with interceptors
-            ├── authService.js           # Authentication API calls
-            └── testService.js           # Assessments & dashboard API calls
-```
+| Database | Supabase (PostgreSQL 15 + Row Level Security) |
+| Code Execution | Judge0 API (C, C++, Java, Python 3, Node.js) |
+| AI Generation | Google Gemini API (`gemini-2.5-flash` structured JSON output) |
+| Auth & Testing | JWT (`jsonwebtoken`), `bcryptjs`, `node --test`, GitHub Actions |
 
 ---
 
 ## ⚡ Supabase Setup
 
-Follow these steps to configure your Supabase PostgreSQL database:
-
-1. Go to [supabase.com](https://supabase.com) and create a free project.
-2. In the Supabase dashboard, open the **SQL Editor** and run each migration file in order:
-   - `001_profiles.sql` (Creates user profiles table and enum types)
-   - `002_tests.sql` (Creates tests and questions tables)
-   - `003_results.sql` (Creates test results and student answers tables)
-   - `004_rls_policies.sql` (Enables Row Level Security and access policies)
-   - `005_notifications.sql` (Creates notifications system table)
-   - `006_activity_logs.sql` (Creates audit and activity logging table)
-   - `007_seed.sql` *(Optional: seeds initial database records)*
-3. Navigate to **Project Settings** → **API** to retrieve:
-   - **Project URL** (`SUPABASE_URL`)
-   - **Service Role Secret Key** (`SUPABASE_SERVICE_ROLE_KEY`)
-4. Add the URL and key to `server/.env`.
+1. Create a project at [supabase.com](https://supabase.com).
+2. Open the **SQL Editor** and run the migrations in `server/src/config/migrations/` in order:
+   - `001_profiles.sql` — User profiles and roles
+   - `002_tests.sql` — Assessments and questions
+   - `003_results.sql` — Results and submissions
+   - `004_rls_policies.sql` — Row Level Security policies
+   - `005_notifications.sql` — In-app notifications table
+   - `006_activity_logs.sql` — Audit & activity logs
+   - `007_seed.sql` *(Optional)* — Initial seed data
+   - `009_add_tab_switches.sql` — Adds `tab_switches` column on `results`
+   - `010_live_monitoring.sql` — Adds live heartbeat columns and RLS policies on `attempts`
+3. Copy your **Project URL** (`SUPABASE_URL`) and **Service Role Key** (`SUPABASE_SERVICE_ROLE_KEY`) into `server/.env`.
 
 ---
 
@@ -151,8 +91,17 @@ PORT=5000
 SUPABASE_URL=https://your-project-ref.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key_here
 JWT_SECRET=your_secure_jwt_secret_key_here
+ADMIN_INIT_SECRET=your_secure_admin_initialization_secret
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
+
+# Judge0 Code Execution API
+JUDGE0_API_URL=https://judge0-ce.p.rapidapi.com
+JUDGE0_API_KEY=your_rapidapi_key_here
+JUDGE0_API_HOST=judge0-ce.p.rapidapi.com
+
+# Google Gemini API (AI Question Generator)
+GEMINI_API_KEY=your_gemini_api_key_here
 ```
 
 ### Frontend (`client/.env`)
@@ -164,96 +113,85 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 ## 🚀 Getting Started
 
-Follow these steps to run the application locally:
-
-1. **Clone the repository**:
+1. **Install dependencies**:
    ```bash
-   git clone <repository-url>
-   cd Campus-Test
+   cd server && npm install
+   cd ../client && npm install
    ```
-
-2. **Create Supabase project and run migrations**:
-   Execute the migration SQL scripts in order via Supabase SQL Editor as detailed in [Supabase Setup](#-supabase-setup).
-
-3. **Configure environment variables**:
-   Create `server/.env` and `client/.env` using the templates provided above.
-
-4. **Install backend dependencies**:
+2. **Configure `server/.env` and `client/.env`** using the templates above.
+3. **Seed sample data** *(Optional)*:
    ```bash
    cd server
-   npm install
-   ```
-
-5. **Install frontend dependencies**:
-   ```bash
-   cd ../client
-   npm install
-   ```
-
-6. **Seed sample data** *(Optional)*:
-   ```bash
-   cd ../server
    npm run seed
    ```
-
-7. **Start the backend development server**:
+4. **Run backend & frontend**:
    ```bash
-   cd server
-   npm run dev
-   ```
-   *Runs at `http://localhost:5000`.*
+   # Terminal 1 (Backend - http://localhost:5000)
+   cd server && npm run dev
 
-8. **Start the frontend development server**:
-   ```bash
-   cd client
-   npm run dev
+   # Terminal 2 (Frontend - http://localhost:5173)
+   cd client && npm run dev
    ```
-   *Runs at `http://localhost:5173`.*
 
 ---
 
-## 🔑 Default Seed Credentials
+## 🧪 Testing & CI
 
-After running `npm run seed`, you can sign in with:
-
-| Role | Email | Password |
-|---|---|---|
-| **Admin** | `admin@campus.edu` | `Password123!` |
-| **Student** | `student@campus.edu` | `Password123!` |
+- **Backend unit tests** (`node --test`):
+  ```bash
+  cd server
+  npm test
+  ```
+- **Frontend production build**:
+  ```bash
+  cd client
+  npm run build
+  ```
+- **GitHub Actions**: `.github/workflows/ci.yml` automatically installs dependencies, runs `server` unit tests, and verifies `client` builds on every push and pull request to `main`.
 
 ---
 
-## 📡 API Endpoints
+## 📡 Key API Endpoints
 
 ### Authentication (`/api/auth`)
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `POST` | `/api/auth/register` | Public | Register new user account (Admin / Student) |
-| `POST` | `/api/auth/login` | Public | Authenticate user and issue JWT token |
+| `POST` | `/api/auth/register` | Public | Register user account |
+| `POST` | `/api/auth/login` | Public | Authenticate user & issue JWT |
 | `GET` | `/api/auth/me` | Private | Retrieve authenticated user profile |
 
-### Tests & Assessments (`/api/tests`)
+### Tests, AI Generation & Live Monitoring (`/api/tests`)
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/tests` | Private | List tests (Admin sees all; Student sees active) |
-| `GET` | `/api/tests/:id` | Private | Fetch details for a specific test |
-| `POST` | `/api/tests` | Admin | Create assessment with MCQs, options, and answers |
-| `PUT` | `/api/tests/:id` | Admin | Update assessment details and questions |
-| `DELETE` | `/api/tests/:id` | Admin | Remove assessment and associated submission results |
-| `POST` | `/api/tests/:id/submit` | Student | Submit test responses; calculates score & pass status |
-| `GET` | `/api/tests/results/my` | Student | List authenticated student's previous submissions |
-| `GET` | `/api/tests/:id/results` | Admin | View all student submissions for a specific test |
+| `GET` | `/api/tests` | Private | List tests (Admin sees all; Student sees assigned/active) |
+| `GET` | `/api/tests/:id` | Private | Fetch test details (answer keys stripped for students) |
+| `POST` | `/api/tests` | Admin | Create assessment |
+| `PUT` | `/api/tests/:id` | Admin | Update assessment |
+| `DELETE` | `/api/tests/:id` | Admin | Archive or delete assessment |
+| `POST` | `/api/tests/generate-questions` | Admin | Generate MCQ, Coding, or Debugging questions with Gemini AI |
+| `POST` | `/api/tests/:id/start` | Student | Start or resume server-timed attempt |
+| `POST` | `/api/tests/:id/save-answer` | Student | Auto-save answer |
+| `POST` | `/api/tests/:id/heartbeat` | Student | Send 10s live progress, time left & violation count |
+| `POST` | `/api/tests/:id/submit` | Student | Submit & evaluate test (with `tabSwitchCount`) |
+| `GET` | `/api/tests/:id/live-monitor` | Admin | Live `ONLINE`/`OFFLINE` student status, progress & alerts |
+| `GET` | `/api/tests/:id/results` | Admin | View all student submissions for a test |
+| `GET` | `/api/tests/results/my` | Student | View student's own results |
 
-### Dashboard & Analytics (`/api/dashboard`)
+### Code Execution (`/api/code`) & Notifications (`/api/notifications`)
 | Method | Endpoint | Access | Description |
 |---|---|---|---|
-| `GET` | `/api/dashboard/stats` | Private | Fetch role-specific statistics & metrics |
+| `POST` | `/api/code/run` | Private | Run code against custom stdin via Judge0 |
+| `POST` | `/api/code/run-samples` | Student | Run code against sample test cases |
+| `POST` | `/api/code/submit` | Student | Grade code against sample & hidden test cases |
+| `GET` | `/api/notifications` | Private | Fetch user notifications & unread count |
+| `PATCH` | `/api/notifications/:id/read` | Private | Mark a single notification as read |
+| `PATCH` | `/api/notifications/read-all` | Private | Mark all notifications as read |
 
 ---
 
 ## 🔒 Security Notes
 
-- **Service Role Key Isolation**: The `SUPABASE_SERVICE_ROLE_KEY` is strictly confined to the backend server. It is **never** sent to the client browser or exposed via frontend bundles.
-- **Decoupled API Architecture**: All database operations are proxied through the Express.js API backend. The client only interacts with the application via `/api/*` REST endpoints.
-- **Protected Question Keys**: Question answer keys and correct options are excluded from student test payloads, preventing client-side inspection or tampering.
-- **Row Level Security (RLS)**: Enabled across Supabase tables to enforce defense-in-depth security at the PostgreSQL database engine level.
+- **Service Role Key Isolation**: `SUPABASE_SERVICE_ROLE_KEY` is used strictly on the Express backend and never exposed to the client.
+- **Sandboxed Code Execution**: Student code is never executed directly on the Express server; all submissions run in Judge0's isolated sandbox.
+- **Hidden Test Cases & Answer Keys**: Hidden test cases and correct answers are stripped from student API responses and evaluated server-side.
+- **Row Level Security (RLS)**: Enabled across Supabase tables for defense in depth.
