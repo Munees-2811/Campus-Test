@@ -518,7 +518,10 @@ const AdminDashboard = () => {
                       <Badge variant="primary">Real-time Stream</Badge>
                     </CardHeader>
                     <CardBody className="p-4 sm:p-5">
-                      <AdminPerformanceChart />
+                      <AdminPerformanceChart
+                        tests={tests}
+                        recentResults={dashboardData?.recentSubmissions || []}
+                      />
                     </CardBody>
                   </Card>
                 </div>

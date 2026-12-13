@@ -36,13 +36,16 @@ export const AdminPerformanceChart = ({ tests = [], recentResults = [] }) => {
 
   const chartData = categoryData;
 
-  // Score distribution from submissions
-  const scoreData = (recentResults || []).map((r, i) => ({
-    name: r.student?.name?.split(' ')[0] || `Student ${i + 1}`,
-    score: r.score,
-    total: r.totalMarks,
-    passed: r.passed ? 'Passed' : 'Failed'
-  }));
+  // Score distribution from submissions (chronological left-to-right)
+  const scoreData = (recentResults || [])
+    .slice()
+    .reverse()
+    .map((r, i) => ({
+      name: r.student?.name?.split(' ')[0] || `Student ${i + 1}`,
+      score: r.score,
+      total: r.totalMarks,
+      passed: r.passed ? 'Passed' : 'Failed'
+    }));
 
   const gridColor = isDark ? '#1e293b' : '#f1f5f9';
   const textColor = isDark ? '#94a3b8' : '#64748b';
