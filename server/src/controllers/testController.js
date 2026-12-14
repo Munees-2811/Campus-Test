@@ -11,6 +11,7 @@ const parseDescriptionMeta = (descriptionStr) => {
     randomizeQuestions: false,
     allowRetakes: false,
     maxRetakes: 1,
+    maxTabSwitches: 3,
     releaseResultsImmediately: true,
     releaseDate: null,
     scheduledStartTime: null,
@@ -41,6 +42,7 @@ const parseDescriptionMeta = (descriptionStr) => {
         randomizeQuestions: !!meta.randomizeQuestions,
         allowRetakes: !!meta.allowRetakes,
         maxRetakes: Number(meta.maxRetakes) || 1,
+        maxTabSwitches: Math.min(20, Math.max(1, parseInt(meta.maxTabSwitches, 10) || 3)),
         releaseResultsImmediately: meta.releaseResultsImmediately !== undefined ? !!meta.releaseResultsImmediately : true,
         releaseDate: meta.releaseDate || null,
         scheduledStartTime: meta.scheduledStartTime || null,
@@ -62,6 +64,7 @@ const serializeDescriptionMeta = (description, meta = {}) => {
     randomizeQuestions: !!meta.randomizeQuestions,
     allowRetakes: !!meta.allowRetakes,
     maxRetakes: Number(meta.maxRetakes) || 1,
+    maxTabSwitches: Math.min(20, Math.max(1, parseInt(meta.maxTabSwitches, 10) || 3)),
     releaseResultsImmediately: meta.releaseResultsImmediately !== undefined ? !!meta.releaseResultsImmediately : true,
     releaseDate: meta.releaseDate || null,
     scheduledStartTime: meta.scheduledStartTime || null,
@@ -106,8 +109,14 @@ const formatResult = (r) => ({
   passed: r.passed,
   timeTakenSeconds: r.time_taken_seconds,
   tabSwitches: r.tab_switches ?? 0,
+  isLateSubmission: !!r.is_late_submission,
   createdAt: r.created_at,
 });
+
+const getRequestIp = (req) => {
+  const forwarded = req.headers['x-forwarded-for'];
+  return (typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : req.ip) || null;
+};
 
 // Strips answer keys before sending questions to students
 const stripAnswers = (questions) =>
@@ -531,7 +540,7 @@ const startAttempt = async (req, res, next) => {
 
     if (existingAttempt) {
       const startedAtMs = new Date(existingAttempt.started_at).getTime();
-      const expiresAtMs = startedAtMs + durationMinutes * 60 * 1000;
+      const expiresAtMs = startedAtMs + durationMinutes * 60 * 1000 + 15 * 1000;
       const remainingSeconds = Math.max(0, Math.floor((expiresAtMs - Date.now()) / 1000));
 
       if (remainingSeconds > 0) {
@@ -557,6 +566,8 @@ const startAttempt = async (req, res, next) => {
         test_id: testId,
         student_id: studentId,
         started_at: new Date().toISOString(),
+        initial_ip: getRequestIp(req),
+        initial_user_agent: req.get('user-agent') || null,
         status: 'in_progress',
         time_spent: 0,
         score: 0
@@ -593,11 +604,26 @@ const saveAnswer = async (req, res, next) => {
     // Find active attempt
     const { data: attempt } = await supabase
       .from('attempts')
-      .select('id')
+      .select('id, started_at')
       .eq('test_id', testId)
       .eq('student_id', studentId)
       .eq('status', 'in_progress')
       .maybeSingle();
+
+    if (!attempt) {
+      return res.status(404).json({ success: false, message: 'Active attempt not found.' });
+    }
+
+    const { data: testRow, error: testError } = await supabase
+      .from('tests')
+      .select('duration_minutes')
+      .eq('id', testId)
+      .single();
+    if (testError || !testRow) return next(new Error(testError?.message || 'Assessment not found.'));
+    const deadlineMs = new Date(attempt.started_at).getTime() + Number(testRow.duration_minutes) * 60 * 1000 + 15000;
+    if (Date.now() > deadlineMs) {
+      return res.status(403).json({ success: false, message: 'Test time expired' });
+    }
 
     const attemptId = attempt?.id || null;
 
@@ -734,6 +760,7 @@ const createTest = async (req, res, next) => {
       randomizeQuestions: !!settings.randomizeQuestions,
       allowRetakes: !!settings.allowRetakes,
       maxRetakes: Number(settings.maxRetakes) || 1,
+      maxTabSwitches: Math.min(20, Math.max(1, parseInt(settings.maxTabSwitches, 10) || 3)),
       releaseResultsImmediately: settings.releaseResultsImmediately !== undefined ? !!settings.releaseResultsImmediately : true,
       releaseDate: settings.releaseDate || null,
       scheduledStartTime: settings.scheduledStartTime || null,
@@ -965,6 +992,18 @@ const submitTest = async (req, res, next) => {
     const studentId = req.user.id;
     const testId = req.params.id;
 
+    const { data: activeAttempt, error: attemptError } = await supabase
+      .from('attempts')
+      .select('id, started_at')
+      .eq('test_id', testId)
+      .eq('student_id', studentId)
+      .eq('status', 'in_progress')
+      .order('started_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (attemptError) return next(new Error(attemptError.message));
+    if (!activeAttempt) return res.status(404).json({ success: false, message: 'Active attempt not found.' });
+
     const { data: test, error: testError } = await supabase
       .from('tests')
       .select('*')
@@ -974,6 +1013,9 @@ const submitTest = async (req, res, next) => {
     if (testError || !test) {
       return res.status(404).json({ success: false, message: 'Assessment not found.' });
     }
+
+    const deadlineMs = new Date(activeAttempt.started_at).getTime() + Number(test.duration_minutes) * 60 * 1000 + 15000;
+    const isLateSubmission = Date.now() > deadlineMs;
 
     const { meta } = parseDescriptionMeta(test.description);
 
@@ -1160,6 +1202,7 @@ const submitTest = async (req, res, next) => {
           passed,
           time_taken_seconds: timeTakenSeconds || 0,
           tab_switches: sanitizedTabSwitches,
+          is_late_submission: isLateSubmission,
           created_at: new Date().toISOString()
         })
         .eq('id', existing.id)
@@ -1180,6 +1223,7 @@ const submitTest = async (req, res, next) => {
           passed,
           time_taken_seconds: timeTakenSeconds || 0,
           tab_switches: sanitizedTabSwitches,
+          is_late_submission: isLateSubmission,
         })
         .select()
         .single();
@@ -1189,14 +1233,6 @@ const submitTest = async (req, res, next) => {
     }
 
     // 2. Mark in-progress attempt completed in Supabase
-    const { data: activeAttempt } = await supabase
-      .from('attempts')
-      .select('id')
-      .eq('test_id', testId)
-      .eq('student_id', studentId)
-      .eq('status', 'in_progress')
-      .maybeSingle();
-
     if (activeAttempt) {
       await supabase
         .from('attempts')
@@ -1383,7 +1419,7 @@ const recordHeartbeat = async (req, res, next) => {
 
     const { data: existingAttempt } = await supabase
       .from('attempts')
-      .select('id, status')
+      .select('id, status, initial_ip, initial_user_agent, session_anomalies')
       .eq('test_id', testId)
       .eq('student_id', studentId)
       .order('started_at', { ascending: false })
@@ -1402,6 +1438,26 @@ const recordHeartbeat = async (req, res, next) => {
     }
 
     if (existingAttempt?.id) {
+      const requestIp = getRequestIp(req);
+      const userAgent = req.get('user-agent') || null;
+      const ipChanged = existingAttempt.initial_ip && requestIp !== existingAttempt.initial_ip;
+      const userAgentChanged = existingAttempt.initial_user_agent && userAgent !== existingAttempt.initial_user_agent;
+      if (ipChanged || userAgentChanged) {
+        updateFields.session_anomalies = (existingAttempt.session_anomalies || 0) + 1;
+        const { error: logError } = await supabase.from('activity_logs').insert({
+          user_id: studentId,
+          action: 'session_anomaly',
+          entity_type: 'attempt',
+          entity_id: existingAttempt.id,
+          metadata: {
+            oldIp: existingAttempt.initial_ip,
+            newIp: requestIp,
+            oldUserAgent: existingAttempt.initial_user_agent,
+            newUserAgent: userAgent
+          }
+        });
+        if (logError) return next(new Error(logError.message));
+      }
       const { error: updateErr } = await supabase
         .from('attempts')
         .update(updateFields)
@@ -1415,6 +1471,8 @@ const recordHeartbeat = async (req, res, next) => {
           test_id: testId,
           student_id: studentId,
           started_at: nowIso,
+          initial_ip: getRequestIp(req),
+          initial_user_agent: req.get('user-agent') || null,
           status: liveStatus === 'SUBMITTED' ? 'submitted' : 'in_progress',
           ...updateFields
         });
@@ -1485,6 +1543,8 @@ const getLiveMonitor = async (req, res, next) => {
         progressPercent,
         timeLeft: att.time_left,
         violationCount: att.violation_count || 0,
+        sessionAnomalies: att.session_anomalies || 0,
+        sessionWarning: (att.session_anomalies || 0) > 0,
         lastSeenAt: att.last_seen_at || att.started_at
       });
     }

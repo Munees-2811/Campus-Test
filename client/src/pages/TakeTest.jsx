@@ -41,7 +41,6 @@ import {
 } from 'lucide-react';
 
 const MAX_FULLSCREEN_EXITS = 3;
-const MAX_TAB_SWITCHES = 3;
 
 const getFullscreenElement = () =>
   document.fullscreenElement ||
@@ -114,6 +113,7 @@ const TakeTest = () => {
   const [isFullscreenWarningOpen, setIsFullscreenWarningOpen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState('');
   const [monitoringAlert, setMonitoringAlert] = useState('');
+  const maxTabSwitches = Math.min(20, Math.max(1, Number(test?.settings?.maxTabSwitches) || 3));
 
   useEffect(() => {
     const fetchTest = async () => {
@@ -276,20 +276,20 @@ const TakeTest = () => {
               progress: { answeredCount: snap.answeredCount, totalQuestions: snap.totalQuestions },
               timeLeft: snap.timeLeft,
               violationCount: next + fullscreenExitCountRef.current,
-              status: next >= MAX_TAB_SWITCHES ? 'SUBMITTED' : 'ACTIVE'
+              status: next >= maxTabSwitches ? 'SUBMITTED' : 'ACTIVE'
             })
             .catch(() => { });
 
-          if (next >= MAX_TAB_SWITCHES) {
+          if (next >= maxTabSwitches) {
             setMonitoringAlert(
-              `Maximum tab switches (${MAX_TAB_SWITCHES}) reached. Submitting your exam automatically.`
+              `Maximum tab switches (${maxTabSwitches}) reached. Submitting your exam automatically.`
             );
             if (handleSubmitTestRef.current && !isSubmittingRef.current) {
               handleSubmitTestRef.current(next);
             }
           } else {
             setMonitoringAlert(
-              `Warning: Tab switch or window minimize detected (${next}/${MAX_TAB_SWITCHES}). Reaching ${MAX_TAB_SWITCHES} will auto-submit your exam.`
+              `Warning: Tab switch or window minimize detected (${next}/${maxTabSwitches}). Reaching ${maxTabSwitches} will auto-submit your exam.`
             );
           }
 
@@ -353,7 +353,7 @@ const TakeTest = () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       fsEvents.forEach((evt) => document.removeEventListener(evt, handleFullscreenChange));
     };
-  }, [id, test, hasEnteredExam, submissionResult]);
+  }, [id, test, maxTabSwitches, hasEnteredExam, submissionResult]);
 
   // Keep refs synced for 10s heartbeat & immediate violation updates without restarting intervals
   const tabSwitchCountRef = useRef(0);

@@ -78,6 +78,7 @@ const AssessmentManagementView = () => {
       randomizeQuestions: false,
       allowRetakes: false,
       maxRetakes: 1,
+      maxTabSwitches: 3,
       releaseResultsImmediately: true,
       releaseDate: '',
       scheduledStartTime: '',
@@ -139,6 +140,7 @@ const AssessmentManagementView = () => {
         randomizeQuestions: !!test.settings?.randomizeQuestions,
         allowRetakes: !!test.settings?.allowRetakes,
         maxRetakes: test.settings?.maxRetakes || 1,
+        maxTabSwitches: test.settings?.maxTabSwitches || 3,
         releaseResultsImmediately: test.settings?.releaseResultsImmediately !== undefined ? test.settings.releaseResultsImmediately : true,
         releaseDate: test.settings?.releaseDate ? test.settings.releaseDate.substring(0, 16) : '',
         scheduledStartTime: test.settings?.scheduledStartTime ? test.settings.scheduledStartTime.substring(0, 16) : '',
@@ -946,6 +948,33 @@ const AssessmentManagementView = () => {
                     <div className="w-9 h-5 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-navy-800 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-electric-600"></div>
                   </label>
                 </div>
+              </div>
+
+              {/* Retakes Policy */}
+              <div className="p-4 bg-slate-50 dark:bg-navy-950 rounded-xl border border-slate-200/80 dark:border-navy-800 space-y-3">
+                <div>
+                  <h5 className="text-xs font-bold text-slate-900 dark:text-white">Tab Switch Limit</h5>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Automatically submit the assessment when a student reaches this number of tab switches.
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+                  Maximum tab switches
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={formData.settings.maxTabSwitches}
+                    onChange={(e) => setFormData({
+                      ...formData,
+                      settings: {
+                        ...formData.settings,
+                        maxTabSwitches: Math.min(20, Math.max(1, parseInt(e.target.value, 10) || 1))
+                      }
+                    })}
+                    className="w-16 py-1 px-2 text-xs font-mono rounded-lg border border-slate-200 dark:border-navy-750 bg-white dark:bg-navy-900 text-slate-800 dark:text-slate-200 text-center"
+                  />
+                </label>
               </div>
 
               {/* Retakes Policy */}
