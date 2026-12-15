@@ -83,17 +83,36 @@ A full-stack campus assessment, coding evaluation, and proctoring platform built
 
 ## Docker Setup
 
-Install Docker Desktop (or Docker Engine with the Compose plugin), then configure the local environment files:
+### Prerequisites
 
-1. Create `server/.env` with the Supabase credentials and other backend secrets listed below.
-2. Create `client/.env` if you need to override `VITE_API_BASE_URL`. It defaults to `http://localhost:5000/api`.
-3. From the repository root, run:
+Install and start Docker Desktop, then wait until it reports that Docker is running. Docker Compose is included with Docker Desktop.
 
-   ```bash
-   docker compose up --build --renew-anon-volumes
-   ```
+### Configure environment
 
-The React app is available at <http://localhost:5173> and the Express API at <http://localhost:5000/api>. Compose layers the optional local `.env` files over `server/docker.env` and `client/docker.env`, which provide development defaults. Source directories are mounted into the containers for hot reloading; `node_modules` stays in container-managed volumes. Stop the services with `Ctrl+C`.
+Create `server/.env` and add the Supabase credentials and backend secrets listed in the [Environment Variables](#environment-variables) section. At minimum, configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `JWT_SECRET`.
+
+`client/.env` is optional. The checked-in `client/docker.env` sets `VITE_API_BASE_URL=http://localhost:5000/api`, which is the correct URL when opening the app from the host browser. Set `VITE_API_BASE_URL` in `client/.env` only when you need to override it.
+
+### Start the app
+
+Open PowerShell or a terminal at the repository root (the folder containing `docker-compose.yml`) and run:
+
+```powershell
+docker compose up --build --renew-anon-volumes
+```
+
+Wait until the client logs show Vite is ready. Open the React app at <http://localhost:5173>. The Express health endpoint is <http://localhost:5000/api/health>.
+
+Compose layers the optional `server/.env` and `client/.env` files over `server/docker.env` and `client/docker.env`, which provide development defaults. The source folders are mounted for hot reloading, while `node_modules` stays in Docker-managed volumes. The `--renew-anon-volumes` option refreshes those dependency volumes when rebuilding.
+
+To stop the foreground app, press `Ctrl+C`. To stop and remove the containers and network, run `docker compose down` from the repository root.
+
+### Troubleshooting
+
+- Check service state with `docker compose ps -a`.
+- View startup logs with `docker compose logs --tail=80 client server`.
+- If <http://localhost:5173> returns `ERR_EMPTY_RESPONSE`, confirm the client service is running and that Vite reports `http://localhost:5173/`. Docker Desktop's **Network** settings should generally use **Dual IPv4/IPv6** and **DNS resolution behavior: Auto** for local port forwarding. Recreate the Compose network after changing Docker Desktop network settings by running `docker compose down`, then start the app again.
+- If the app loads but Supabase requests time out, check that the Supabase project is active and `SUPABASE_URL` is its Project URL. Also check whether the current network, VPN, or firewall blocks Docker Desktop's outbound HTTPS traffic.
 
 ---
 
