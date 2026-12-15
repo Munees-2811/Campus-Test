@@ -1,0 +1,30 @@
+services:
+  server:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    env_file:
+      - ./server/docker.env
+      - path: ./server/.env
+        required: false
+    volumes:
+      - ./server:/app
+      - /app/node_modules
+
+  client:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    env_file:
+      - ./client/docker.env
+      - path: ./client/.env
+        required: false
+    volumes:
+      - ./client:/app
+      - /app/node_modules
+    depends_on:
+      - server

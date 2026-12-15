@@ -81,6 +81,20 @@ A full-stack campus assessment, coding evaluation, and proctoring platform built
    - `010_live_monitoring.sql` — Adds live heartbeat columns and RLS policies on `attempts`
 3. Copy your **Project URL** (`SUPABASE_URL`) and **Service Role Key** (`SUPABASE_SERVICE_ROLE_KEY`) into `server/.env`.
 
+## Docker Setup
+
+Install Docker Desktop (or Docker Engine with the Compose plugin), then configure the local environment files:
+
+1. Create `server/.env` with the Supabase credentials and other backend secrets listed below.
+2. Create `client/.env` if you need to override `VITE_API_BASE_URL`. It defaults to `http://localhost:5000/api`.
+3. From the repository root, run:
+
+   ```bash
+   docker compose up --build --renew-anon-volumes
+   ```
+
+The React app is available at <http://localhost:5173> and the Express API at <http://localhost:5000/api>. Compose layers the optional local `.env` files over `server/docker.env` and `client/docker.env`, which provide development defaults. Source directories are mounted into the containers for hot reloading; `node_modules` stays in container-managed volumes. Stop the services with `Ctrl+C`.
+
 ---
 
 ## ⚙️ Environment Variables
