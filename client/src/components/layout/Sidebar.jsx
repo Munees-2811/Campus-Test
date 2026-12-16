@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import ChangePasswordModal from '../common/ChangePasswordModal';
+import CampusTestLogo from '../common/CampusTestLogo';
 import sidebarExamBg from '../../assets/sidebar-exam-bg.jpg';
 import {
-  GraduationCap,
   LayoutDashboard,
   Radio,
   BarChart3,
@@ -151,15 +151,10 @@ const Sidebar = ({ isOpen, onClose, activeTab, setActiveTab }) => {
         {/* Brand & Top Bar */}
         <div className="relative z-10 flex-1 flex flex-col min-h-0">
           <div className="h-16 flex items-center justify-between px-5 border-b border-white/15 bg-[#14213D]/40 flex-shrink-0">
-            <div className="flex items-center space-x-3">
-              <div className="w-9 h-9 rounded-xl bg-[#2563EB] flex items-center justify-center text-white shadow-sm">
-                <GraduationCap className="w-5 h-5" />
-              </div>
-              <div className="flex flex-col">
-                <span className="text-base font-bold tracking-tight text-white leading-none drop-shadow-xs">
-                  Campus<span className="text-[#0EA5E9]">Test</span>
-                </span>
-                <span className="text-[10px] uppercase font-semibold tracking-wider text-slate-200 mt-1">
+            <div className="flex items-center gap-2.5">
+              <div className="flex flex-col gap-1">
+                <CampusTestLogo inverse compact />
+                <span className="pl-[46px] text-[9px] uppercase font-semibold tracking-wider text-slate-200">
                   {isAdmin ? 'Admin Console' : 'Student Portal'}
                 </span>
               </div>

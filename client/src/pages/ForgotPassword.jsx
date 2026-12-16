@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import Card, { CardBody } from '../components/common/Card';
+import CampusTestLogo from '../components/common/CampusTestLogo';
 import { useTheme } from '../context/ThemeContext';
 import authService from '../services/authService';
 import {
@@ -163,8 +164,8 @@ const ForgotPassword = () => {
         </div>
       </main>
 
-      <footer className="py-4 text-center text-xs text-slate-400 dark:text-slate-600">
-        CampusTest Assessment Platform
+      <footer className="py-4 flex justify-center">
+        <CampusTestLogo compact />
       </footer>
     </div>
   );

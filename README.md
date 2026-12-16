@@ -79,6 +79,7 @@ A full-stack campus assessment, coding evaluation, and proctoring platform built
    - `007_seed.sql` *(Optional)* — Initial seed data
    - `009_add_tab_switches.sql` — Adds `tab_switches` column on `results`
    - `010_live_monitoring.sql` — Adds live heartbeat columns and RLS policies on `attempts`
+   - `011_certificates.sql` — Adds scorecard and merit certificate records with verification codes
 3. Copy your **Project URL** (`SUPABASE_URL`) and **Service Role Key** (`SUPABASE_SERVICE_ROLE_KEY`) into `server/.env`.
 
 ## Docker Setup

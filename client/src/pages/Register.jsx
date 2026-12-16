@@ -5,8 +5,8 @@ import { useTheme } from '../context/ThemeContext';
 import Input from '../components/common/Input';
 import Button from '../components/common/Button';
 import Card, { CardBody } from '../components/common/Card';
+import CampusTestLogo from '../components/common/CampusTestLogo';
 import {
-  GraduationCap,
   ShieldCheck,
   User,
   Mail,
@@ -92,13 +92,8 @@ const Register = () => {
     <div className="min-h-screen flex flex-col justify-between ct-bg-pattern transition-colors">
       {/* Top Navbar */}
       <header className="h-16 px-6 sm:px-12 flex items-center justify-between border-b border-[#E2E8F0] dark:border-navy-800 bg-white dark:bg-navy-900">
-        <Link to="/login" className="flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-[#14213D] dark:bg-[#2563EB] flex items-center justify-center text-white shadow-xs">
-            <GraduationCap className="w-4 h-4" />
-          </div>
-          <span className="text-base font-bold tracking-tight text-[#0F172A] dark:text-white">
-            Campus<span className="text-[#2563EB] dark:text-[#0EA5E9]">Test</span>
-          </span>
+        <Link to="/login" className="flex items-center">
+          <CampusTestLogo compact tagline />
         </Link>
 
         <button

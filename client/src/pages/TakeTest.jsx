@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import Card, { CardBody, CardFooter, CardHeader } from '../components/common/Card';
 import Button from '../components/common/Button';
+import CampusTestLogo from '../components/common/CampusTestLogo';
 import Badge from '../components/common/Badge';
 import Loader from '../components/common/Loader';
 import Modal from '../components/common/Modal';
@@ -18,7 +19,6 @@ import {
   ArrowRight,
   ArrowLeft,
   Award,
-  GraduationCap,
   Sun,
   Moon,
   ChevronRight,
@@ -740,12 +740,7 @@ const TakeTest = () => {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-navy-950 flex flex-col justify-between transition-colors">
         <header className="h-16 bg-white dark:bg-navy-900 border-b border-slate-200 dark:border-navy-800 px-6 flex items-center justify-between">
-          <div className="flex items-center space-x-3">
-            <div className="w-8 h-8 rounded-lg bg-navy-900 dark:bg-electric-600 flex items-center justify-center text-white">
-              <GraduationCap className="w-4 h-4" />
-            </div>
-            <span className="text-sm font-bold text-slate-900 dark:text-white">CampusTest</span>
-          </div>
+          <CampusTestLogo compact />
 
           <button
             onClick={toggleTheme}
@@ -1100,9 +1095,7 @@ const TakeTest = () => {
 
           <div className="relative max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center space-x-3 truncate mr-2">
-              <div className="w-9 h-9 rounded-xl bg-[#2563EB] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
-                <GraduationCap className="w-5 h-5" />
-              </div>
+              <CampusTestLogo compact iconOnly />
               <div className="truncate">
                 <h2 className="text-sm sm:text-base font-bold text-[#0F172A] dark:text-white truncate">
                   {test.title}

@@ -12,6 +12,7 @@ import Unauthorized from '../pages/Unauthorized';
 import NotFound from '../pages/NotFound';
 import ProtectedRoute from '../components/common/ProtectedRoute';
 import Loader from '../components/common/Loader';
+import VerifyCertificate from '../pages/VerifyCertificate';
 
 // Root redirect handler
 const RootRedirect = () => {
@@ -43,6 +44,7 @@ const AppRoutes = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/verify/:code" element={<VerifyCertificate />} />
       <Route path="/unauthorized" element={<Unauthorized />} />
 
       {/* Admin Protected Routes */}

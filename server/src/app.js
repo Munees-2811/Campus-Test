@@ -9,6 +9,7 @@ const adminRoutes = require('./routes/adminRoutes');
 const studentRoutes = require('./routes/studentRoutes');
 const codeRoutes = require('./routes/codeRoutes');
 const notificationRoutes = require('./routes/notificationRoutes');
+const certificateRoutes = require('./routes/certificateRoutes');
 
 const app = express();
 
@@ -43,6 +44,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/student', studentRoutes);
 app.use('/api/code', codeRoutes);
 app.use('/api/notifications', notificationRoutes);
+app.use('/api', certificateRoutes);
 
 // Error Handling Middlewares
 app.use(notFound);

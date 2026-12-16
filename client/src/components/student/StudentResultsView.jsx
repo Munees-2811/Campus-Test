@@ -23,6 +23,29 @@ const StudentResultsView = ({ onNavigateToTests }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedResult, setSelectedResult] = useState(null);
+  const [downloading, setDownloading] = useState('');
+
+  const downloadPdf = async (result, kind) => {
+    const key = `${result.id}-${kind}`;
+    try {
+      setDownloading(key);
+      const blob = kind === 'scorecard'
+        ? await studentService.downloadScorecard(result.id)
+        : await studentService.downloadMeritCertificate(result.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `campustest-${kind}-${result.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message || 'Unable to download the PDF.');
+    } finally {
+      setDownloading('');
+    }
+  };
 
   const fetchResults = async () => {
     try {
@@ -105,7 +128,7 @@ const StudentResultsView = ({ onNavigateToTests }) => {
                   <th className="py-3 px-4">Outcome</th>
                   <th className="py-3 px-4">Time Spent</th>
                   <th className="py-3 px-4">Date Evaluated</th>
-                  <th className="py-3 px-4 text-right">Review</th>
+                  <th className="py-3 px-4 text-right">Documents</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-navy-800 text-slate-700 dark:text-slate-300">
@@ -147,15 +170,17 @@ const StudentResultsView = ({ onNavigateToTests }) => {
                       {new Date(r.createdAt).toLocaleDateString()}
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        onClick={() => setSelectedResult(r)}
-                        className="text-xs flex items-center gap-1 ml-auto"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        <span>Scorecard</span>
-                      </Button>
+                      <div className="flex justify-end gap-2">
+                        <Button variant="outline" size="xs" disabled={Boolean(downloading)} onClick={() => downloadPdf(r, 'scorecard')} className="text-xs">
+                          {downloading === `${r.id}-scorecard` ? 'Preparing…' : 'Download Scorecard (PDF)'}
+                        </Button>
+                        {r.meritEligible && <Button variant="primary" size="xs" disabled={Boolean(downloading)} onClick={() => downloadPdf(r, 'certificate')} className="text-xs">
+                          {downloading === `${r.id}-certificate` ? 'Preparing…' : 'Download Merit Certificate'}
+                        </Button>}
+                        <Button variant="ghost" size="xs" onClick={() => setSelectedResult(r)} className="text-xs" aria-label="Review scorecard">
+                          <Eye className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

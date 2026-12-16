@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import Badge from './Badge';
 import NotificationBell from './NotificationBell';
-import { GraduationCap, LogOut, User as UserIcon } from 'lucide-react';
+import CampusTestLogo from './CampusTestLogo';
+import { LogOut } from 'lucide-react';
 
 const Navbar = () => {
   const { user, logout, isAuthenticated, isAdmin } = useAuth();
@@ -21,15 +22,9 @@ const Navbar = () => {
           {/* Logo */}
           <Link
             to={isAdmin ? '/admin/dashboard' : '/student/dashboard'}
-            className="flex items-center space-x-3 text-indigo-600 hover:opacity-90 transition-opacity"
+            className="hover:opacity-90 transition-opacity"
           >
-            <div className="p-2 bg-indigo-50 rounded-xl text-indigo-600">
-              <GraduationCap className="w-6 h-6" />
-            </div>
-            <div>
-              <span className="text-xl font-bold tracking-tight text-slate-900">Campus</span>
-              <span className="text-xl font-bold tracking-tight text-indigo-600">Test</span>
-            </div>
+            <CampusTestLogo compact />
           </Link>
 
           {/* User actions */}

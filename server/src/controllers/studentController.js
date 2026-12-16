@@ -330,6 +330,24 @@ const getStudentResults = async (req, res, next) => {
 
     if (error) return next(new Error(error.message));
 
+    const testIds = [...new Set((results || []).map((result) => result.test_id))];
+    const rankByResult = new Map();
+    if (testIds.length) {
+      const { data: peers, error: peersError } = await supabase.from('results')
+        .select('id, test_id, score, total_marks').in('test_id', testIds).eq('passed', true);
+      if (peersError) return next(new Error(peersError.message));
+      const groups = new Map();
+      (peers || []).forEach((peer) => groups.set(peer.test_id, [...(groups.get(peer.test_id) || []), peer]));
+      groups.forEach((group) => {
+        group.sort((a, b) => (b.score / (b.total_marks || 1)) - (a.score / (a.total_marks || 1)));
+        group.forEach((peer, index) => {
+          const previous = group[index - 1];
+          const tied = previous && (previous.score / (previous.total_marks || 1)) === (peer.score / (peer.total_marks || 1));
+          rankByResult.set(peer.id, tied ? rankByResult.get(previous.id) : index + 1);
+        });
+      });
+    }
+
     const formatted = (results || []).map((r) => ({
       _id: r.id,
       id: r.id,
@@ -347,6 +365,8 @@ const getStudentResults = async (req, res, next) => {
       totalMarks: r.total_marks,
       passed: r.passed,
       percentage: Math.round((r.score / (r.total_marks || 1)) * 100),
+      rank: rankByResult.get(r.id) || null,
+      meritEligible: Boolean(r.passed && ((rankByResult.get(r.id) || Infinity) <= 3 || (r.score / (r.total_marks || 1)) * 100 >= 85)),
       timeTakenSeconds: r.time_taken_seconds,
       answers: r.answers || [],
       testQuestions: r.tests?.questions || [],

@@ -1,4 +1,5 @@
 import React from 'react';
+import CampusTestLogo from './CampusTestLogo';
 
 const Loader = ({ message = 'Loading...', fullScreen = false }) => {
   const content = (
@@ -20,17 +21,7 @@ const Loader = ({ message = 'Loading...', fullScreen = false }) => {
     return (
       <div className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-50 dark:bg-[#0b1120]">
         {/* Logo */}
-        <div className="mb-10 flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-blue-800 flex items-center justify-center shadow">
-            <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 14l6.16-3.422A12.083 12.083 0 0112 21.5a12.083 12.083 0 01-6.16-10.922L12 14z" />
-            </svg>
-          </div>
-          <span className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
-            Campus<span className="text-blue-600 dark:text-blue-400">Test</span>
-          </span>
-        </div>
+        <div className="mb-10"><CampusTestLogo /></div>
         {content}
       </div>
     );
