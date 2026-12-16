@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 560" fill="none">
+  <defs>
+    <linearGradient id="screen" x1="420" y1="250" x2="570" y2="360" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#263C82"/>
+      <stop offset="1" stop-color="#101D45"/>
+    </linearGradient>
+    <linearGradient id="hoodie" x1="290" y1="290" x2="430" y2="475" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#4669A8"/>
+      <stop offset="1" stop-color="#233D73"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="365" y1="38" x2="435" y2="133" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7FD2FF"/>
+      <stop offset="1" stop-color="#3975D8"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="605" y1="96" x2="668" y2="168" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD66B"/>
+      <stop offset="1" stop-color="#E99B24"/>
+    </linearGradient>
+    <linearGradient id="desk" x1="214" y1="362" x2="624" y2="478" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#C9DDF4"/>
+    </linearGradient>
+    <filter id="softShadow" x="112" y="390" width="648" height="141" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="15"/>
+    </filter>
+    <filter id="floatShadow" x="0" y="0" width="800" height="560" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#57749B" flood-opacity=".18"/>
+    </filter>
+  </defs>
+
+  <ellipse cx="416" cy="472" rx="295" ry="42" fill="#A8C9EA" opacity=".27" filter="url(#softShadow)"/>
+  <circle cx="115" cy="310" r="13" fill="#83D8C3" opacity=".75"/>
+  <circle cx="689" cy="238" r="12" fill="#B7A6F2" opacity=".78"/>
+  <circle cx="301" cy="174" r="7" fill="#F0A9BD" opacity=".8"/>
+  <circle cx="553" cy="168" r="8" fill="#9CCCF3" opacity=".85"/>
+
+  <!-- Floating graduation cap -->
+  <g filter="url(#floatShadow)">
+    <path d="m101 115 66-35 69 36-68 38-67-39Z" fill="#426CB6"/>
+    <path d="m132 130 36 20 37-20v22c-22 19-52 19-73 0v-22Z" fill="#31528D"/>
+    <path d="m101 115 67 39 68-38" stroke="#24477F" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M235 116v43" stroke="#D69C42" stroke-width="4" stroke-linecap="round"/>
+    <path d="m230 159 5-9 5 9-5 7-5-7Z" fill="#E7B451"/>
+  </g>
+
+  <!-- Achievement shield -->
+  <g filter="url(#floatShadow)">
+    <path d="m397 36 43 17v34c0 30-17 47-43 60-26-13-43-30-43-60V53l43-17Z" fill="#A6D9FF" opacity=".55"/>
+    <path d="m397 44 35 14v29c0 24-13 39-35 51-22-12-35-27-35-51V58l35-14Z" fill="url(#shield)" stroke="#D9F3FF" stroke-width="4"/>
+    <path d="m381 83 12 12 23-27" stroke="white" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Trophy -->
+  <g filter="url(#floatShadow)">
+    <path d="M611 103h52v29c0 21-11 34-26 39-15-5-26-18-26-39v-29Z" fill="url(#gold)" stroke="#E2A339" stroke-width="3"/>
+    <path d="M611 112h-20v12c0 17 10 25 25 25m47-37h20v12c0 17-10 25-25 25" stroke="#E5A13A" stroke-width="8" stroke-linecap="round"/>
+    <path d="m637 112 5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1 5-11Z" fill="#FFF3C1"/>
+    <path d="M627 168h20v12h-20z" fill="#C57E25"/>
+    <path d="M617 180h40v9h-40z" rx="3" fill="#AA6B25"/>
+  </g>
+
+  <!-- Code tile -->
+  <g filter="url(#floatShadow)">
+    <path d="m86 230 65-24 7 83-66 24-6-83Z" fill="#F9FCFF" stroke="#C7DAF0" stroke-width="3"/>
+    <path d="m111 253-14 12 14 11m30-34 14 11-14 13m-8-31-10 48" stroke="#7385D8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Checklist tile -->
+  <g filter="url(#floatShadow)">
+    <path d="m660 218 54 18-7 87-57-18 10-87Z" fill="#FFFFFF" stroke="#CADBED" stroke-width="3"/>
+    <path d="m675 244 5 5 9-12m-14 31 5 5 9-12m7-25 15 5m-16 26 14 5" stroke="#5BBFA5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Small analytics card -->
+  <g filter="url(#floatShadow)">
+    <path d="m682 307 58 15-8 68-58-16 8-67Z" fill="#FFFFFF" stroke="#C9DBEF" stroke-width="3"/>
+    <path d="m695 350 12-12 10 8 13-19" stroke="#3CA6B5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m696 364 31 8m-29 8 19 5" stroke="#7896C8" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Clock accent -->
+  <g filter="url(#floatShadow)">
+    <circle cx="637" cy="371" r="35" fill="#FFF" stroke="#B8CBE7" stroke-width="5"/>
+    <circle cx="637" cy="371" r="26" fill="#EAF4FF"/>
+    <path d="M637 352v20l13 8" stroke="#5E76AF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M637 340v5m0 52v5m-43-31h5m76 0h5" stroke="#8EA9D0" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <!-- Chair -->
+  <path d="M206 338c0-21 16-38 37-38h58c21 0 38 17 38 38v94H206v-94Z" fill="#D9E5F3" stroke="#B5C7DB" stroke-width="4"/>
+  <path d="M219 347c0-15 12-27 27-27h50c15 0 27 12 27 27v68H219v-68Z" fill="#EAF1F8"/>
+  <path d="M236 431v26m75-26v26m-91 4h107" stroke="#8399B8" stroke-width="6" stroke-linecap="round"/>
+  <path d="m225 461-13 11m106-11 13 11" stroke="#8399B8" stroke-width="4" stroke-linecap="round"/>
+
+  <!-- Student seated at desk -->
+  <path d="M286 305c-8-31 7-63 37-72 22-7 47 4 54 26 4 15-1 25-9 35l-7 31-63 12-12-32Z" fill="#262E42"/>
+  <path d="M319 265c2-20 16-34 34-31 20 3 29 20 23 40l-8 26c-4 15-15 23-30 18-16-6-24-20-21-36l2-17Z" fill="#D99472"/>
+  <path d="M313 270c-1-22 13-43 35-45 24-2 39 16 35 37-10-2-17-8-21-17-9 12-24 19-49 25Z" fill="#202638"/>
+  <path d="M309 267c-7 7-10 16-9 27" stroke="#33425E" stroke-width="10" stroke-linecap="round"/>
+  <path d="M373 266c12 1 17 13 14 26-2 9-7 13-14 11" stroke="#3D5E96" stroke-width="7" stroke-linecap="round"/>
+  <path d="M306 276c-6-12-1-25 8-29m63 17c13-1 19 7 18 17" stroke="#698FD1" stroke-width="5" stroke-linecap="round"/>
+  <path d="M320 319c-27 5-47 21-57 49l-13 67 77 30 82-28-16-78c-5-23-25-40-48-42l-25 2Z" fill="url(#hoodie)"/>
+  <path d="M319 321c6 16 19 23 35 22 14-1 24-9 29-22" stroke="#7894C2" stroke-width="4"/>
+  <path d="m332 343 8 20m21-21-7 21" stroke="#B6C9E8" stroke-width="3" stroke-linecap="round"/>
+  <!-- Desk surface -->
+  <path d="m175 394 378-72 191 70-378 95-191-93Z" fill="url(#desk)" stroke="#BDD0E5" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m215 414 3 93m470-100-5 88" stroke="#A9BED8" stroke-width="11" stroke-linecap="round"/>
+  <path d="m189 486 362 90 142-36" stroke="#A9BED8" stroke-width="8" stroke-linecap="round"/>
+  <path d="m243 505 2 30m404-71-4 55" stroke="#8DA5C2" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Sleeves and hands resting on the desktop -->
+  <path d="m262 363 83 23-21 30-79-19 17-34Z" fill="#37578F"/>
+  <path d="m343 385 62-20c12-4 20 12 8 18l-63 31-14-29 7 0Z" fill="#D99472"/>
+  <path d="m325 402 74 1c13 0 16 17 2 20l-68 10-8-31Z" fill="#E0A080"/>
+
+  <!-- Desk lamp beside the monitor -->
+  <path d="m386 370 19-57-24-39" stroke="#849BB9" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m367 267 31-10 19 20-38 12-12-22Z" fill="#F6F9FC" stroke="#AFC2D9" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m379 287 29-9" stroke="#E7BB70" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="389" cy="373" rx="25" ry="8" fill="#DCE7F3" stroke="#AFC2D9" stroke-width="3"/>
+
+  <!-- Notebook, plant and colored pencil -->
+  <path d="m526 431 60 13-14 30-59-14 13-29Z" fill="#FFFFFF" stroke="#B7CBE2" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m536 439 32 7m-35 1 25 6" stroke="#91A9CA" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="m522 453-7 4 10 5" stroke="#4187CC" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m650 385 8-35m5 39 8-44m3 48 3-29m-28 27c-18-10-23-24-19-39 15 3 23 15 19 39Zm12-7c0-19 10-31 25-35 4 16-3 29-25 35Zm9 8c10-15 23-18 34-13-6 14-18 19-34 13Z" fill="#54BBA1"/>
+  <path d="m647 390 37 10-3 21-37-10 3-21Z" fill="#E7F5F4" stroke="#B4D6D4" stroke-width="3"/>
+  <path d="m94 405 39 73-8 8-42-72 11-9Z" fill="#79B7E9" stroke="#5B83B6" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m94 405 11-6 9 17-11 6-9-17Z" fill="#F08BA2"/>
+  <path d="m125 486-6 15 14-9-8-6Z" fill="#D5A56D"/>
+
+  <!-- Laptop screen and keyboard -->
+  <path d="m404 257 156 40-4 108-156-45 4-103Z" fill="#9DB8D7" stroke="#50698F" stroke-width="5" stroke-linejoin="round"/>
+  <path d="m414 267 136 35-3 89-136-39 3-85Z" fill="url(#screen)"/>
+  <path d="m426 286 25 6m-25 10 38 10m-40 4 22 6m-24 5 35 11m-38 3 18 5" stroke="#70D6C1" stroke-width="3" stroke-linecap="round"/>
+  <path d="m476 301 26 7m-27 9 35 10m-36 7 21 6m18-21 31 9m-31 9 30 9" stroke="#F3C86B" stroke-width="3" stroke-linecap="round"/>
+  <path d="m425 348 39 11m-40-3 25 7" stroke="#8EAAE7" stroke-width="3" stroke-linecap="round"/>
+  <path d="m403 360 160 45-17 18-157-48 14-15Z" fill="#DDE8F5" stroke="#9FB4CE" stroke-width="3" stroke-linejoin="round"/>
+  <path d="m423 371 110 32m-124-24 111 33m-96-44-7 12m28-6-7 12m28-6-7 12m28-6-7 12m28-6-7 12" stroke="#9DB0C9" stroke-width="2" stroke-linecap="round"/>
+  <path d="m470 390 25 8" stroke="#7394C4" stroke-width="3" stroke-linecap="round"/>
+
+  <!-- Mouse and notebook -->
+  <path d="m570 418 26 7c9 3 12 11 8 18l-7 12-30-9 3-18Z" fill="#F8FBFF" stroke="#B6C9E0" stroke-width="3"/>
+  <path d="m584 426-3 8" stroke="#A7BCD5" stroke-width="2" stroke-linecap="round"/>
+  <path d="m323 448 51 10-11 24-49-12 9-22Z" fill="#F8FBFF" stroke="#B6C9E0" stroke-width="3"/>
+  <path d="m334 456 24 6m-27 1 20 5" stroke="#88A5CD" stroke-width="2" stroke-linecap="round"/>
+</svg>

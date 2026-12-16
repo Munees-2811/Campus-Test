@@ -632,6 +632,7 @@ const TakeTest = () => {
         return {
           questionIndex: idx,
           questionId: q.id ?? q._id ?? null,
+          language: ['coding', 'debugging'].includes(type) ? (selectedLanguages[idx] || q.language || 'cpp') : undefined,
           originalIndex: q.originalIndex !== undefined ? q.originalIndex : idx,
           selectedOption: selOption,
           selectedOptions: selOptions,

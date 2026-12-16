@@ -35,7 +35,7 @@ export const AuthProvider = ({ children }) => {
             }
           }
           setUser(mergedUser);
-          localStorage.setItem('campustest_user', JSON.stringify(mergedUser));
+          authService.storeUser(mergedUser);
         }
       } catch (err) {
         // Token invalid / backend down → clear and show login
@@ -80,7 +80,7 @@ export const AuthProvider = ({ children }) => {
       if (!prev) return prev;
       const updated = { ...prev, ...partial };
       try {
-        localStorage.setItem('campustest_user', JSON.stringify(updated));
+        authService.storeUser(updated);
       } catch {
         // Ignore storage errors
       }

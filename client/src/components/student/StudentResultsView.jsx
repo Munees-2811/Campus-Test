@@ -5,6 +5,7 @@ import Badge from '../common/Badge';
 import Modal from '../common/Modal';
 import Loader from '../common/Loader';
 import studentService from '../../services/studentService';
+import AICodeReview from './AICodeReview';
 import {
   Award,
   RotateCcw,
@@ -227,41 +228,57 @@ const StudentResultsView = ({ onNavigateToTests }) => {
               </div>
 
               {selectedResult.answers && selectedResult.answers.length > 0 ? (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {selectedResult.answers.map((ans, idx) => (
-                    <div
-                      key={idx}
-                      className={`p-3 rounded-lg border flex items-center justify-between ${
-                        ans.isCorrect
-                          ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800'
-                          : 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {ans.isCorrect ? (
-                          <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                        ) : (
-                          <X className="w-4 h-4 text-rose-500 flex-shrink-0" />
-                        )}
-                        <div>
-                          <div className="font-medium text-slate-800 dark:text-slate-200">
-                            Question #{idx + 1}
+                <div className="space-y-3 pr-1">
+                  {selectedResult.answers.map((ans, idx) => {
+                    const questionIndex = ans.originalIndex ?? ans.questionIndex ?? idx;
+                    const question = selectedResult.testQuestions?.[questionIndex];
+                    const questionType = String(ans.type || question?.type || '').toLowerCase();
+                    const supportsAiReview = ['coding', 'debugging'].includes(questionType);
+                    const questionId = question?.id || question?._id || questionIndex;
+
+                    return (
+                      <div key={`${questionId}-${idx}`} className="space-y-2">
+                        <div className={`p-3 rounded-lg border flex items-center justify-between gap-3 ${
+                          ans.isCorrect
+                            ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-800'
+                            : 'bg-rose-50/50 dark:bg-rose-950/20 border-rose-200 dark:border-rose-800'
+                        }`}>
+                          <div className="flex items-center gap-2.5">
+                            {ans.isCorrect ? (
+                              <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                            ) : (
+                              <X className="w-4 h-4 text-rose-500 flex-shrink-0" />
+                            )}
+                            <div>
+                              <div className="font-medium text-slate-800 dark:text-slate-200">
+                                Question #{Number(questionIndex) + 1}{question?.title ? ` · ${question.title}` : ''}
+                              </div>
+                              <div className="text-[11px] text-slate-500">
+                                {supportsAiReview ? `${questionType === 'coding' ? 'Coding' : 'Debugging'} submission · ${ans.status || (ans.isCorrect ? 'Passed' : 'Needs improvement')}` : `Selected Option: ${ans.selectedOption !== undefined ? String.fromCharCode(65 + ans.selectedOption) : 'Unanswered'}`}
+                              </div>
+                            </div>
                           </div>
-                          <div className="text-[11px] text-slate-500">
-                            Selected Option: {ans.selectedOption !== undefined ? String.fromCharCode(65 + ans.selectedOption) : 'Unanswered'}
+
+                          <div className="font-mono text-xs font-semibold shrink-0">
+                            {ans.isCorrect ? (
+                              <span className="text-emerald-600">+{ans.marksAwarded ?? 1} Marks</span>
+                            ) : (
+                              <span className="text-rose-500">{ans.marksAwarded ?? 0} Marks</span>
+                            )}
                           </div>
                         </div>
-                      </div>
-
-                      <div className="font-mono text-xs font-semibold">
-                        {ans.isCorrect ? (
-                          <span className="text-emerald-600">+1 Mark</span>
-                        ) : (
-                          <span className="text-rose-500">0 Marks</span>
+                        {supportsAiReview && (
+                          <div className="pl-7">
+                            <AICodeReview
+                              resultId={selectedResult.id}
+                              questionId={questionId}
+                              language={question?.language || 'javascript'}
+                            />
+                          </div>
                         )}
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : (
                 <div className="text-slate-400 italic text-center py-4">

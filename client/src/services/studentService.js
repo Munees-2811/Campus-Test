@@ -21,6 +21,9 @@ export const studentService = {
   getResults: async () => {
     return await api.get('/student/results');
   },
+  getAiCodeReview: async (resultId, questionId) => api.post(
+    `/results/${resultId}/questions/${encodeURIComponent(questionId)}/ai-review`
+  ),
   downloadScorecard: async (resultId) => api.get(`/results/${resultId}/scorecard.pdf`, { responseType: 'blob' }),
   downloadMeritCertificate: async (resultId) => api.get(`/results/${resultId}/certificate.pdf`, { responseType: 'blob' }),
   verifyCertificate: async (code) => api.get(`/certificates/verify/${encodeURIComponent(code)}`),

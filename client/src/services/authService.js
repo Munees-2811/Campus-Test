@@ -3,10 +3,16 @@ import api from './api';
 export const authService = {
   // Login user (Admin or Student)
   login: async (credentials) => {
-    const data = await api.post('/auth/login', credentials);
+    const { rememberMe = true, ...loginCredentials } = credentials;
+    const data = await api.post('/auth/login', loginCredentials);
     if (data.token) {
-      localStorage.setItem('campustest_token', data.token);
-      localStorage.setItem('campustest_user', JSON.stringify(data.user));
+      localStorage.removeItem('campustest_token');
+      localStorage.removeItem('campustest_user');
+      sessionStorage.removeItem('campustest_token');
+      sessionStorage.removeItem('campustest_user');
+      const storage = rememberMe ? localStorage : sessionStorage;
+      storage.setItem('campustest_token', data.token);
+      storage.setItem('campustest_user', JSON.stringify(data.user));
     }
     return data;
   },
@@ -25,6 +31,8 @@ export const authService = {
     } finally {
       localStorage.removeItem('campustest_token');
       localStorage.removeItem('campustest_user');
+      sessionStorage.removeItem('campustest_token');
+      sessionStorage.removeItem('campustest_user');
     }
   },
 
@@ -66,7 +74,7 @@ export const authService = {
   // Local Storage Helpers
   getStoredUser: () => {
     try {
-      const user = localStorage.getItem('campustest_user');
+      const user = localStorage.getItem('campustest_user') || sessionStorage.getItem('campustest_user');
       return user ? JSON.parse(user) : null;
     } catch {
       return null;
@@ -74,7 +82,12 @@ export const authService = {
   },
 
   getStoredToken: () => {
-    return localStorage.getItem('campustest_token');
+    return localStorage.getItem('campustest_token') || sessionStorage.getItem('campustest_token');
+  },
+
+  storeUser: (user) => {
+    const storage = sessionStorage.getItem('campustest_token') ? sessionStorage : localStorage;
+    storage.setItem('campustest_user', JSON.stringify(user));
   }
 };
 
